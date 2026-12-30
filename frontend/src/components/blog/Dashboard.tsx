@@ -88,10 +88,6 @@ function Workspace({
     };
   }, [userId]);
 
-  const stats = useMemo(
-    () => posts?.reduce((sum, p) => sum + readingStats(p.content).words, 0),
-    [posts],
-  );
   const entries = useMemo(() => {
     const published = (posts ?? []).map((p) => ({
       key: "post-" + p.id,
@@ -106,6 +102,8 @@ function Workspace({
     return items.map((item) => ({ ...item, ...readingStats(item.content) }));
   }, [posts, local]);
 
+  const publishedWords =
+    posts && entries.reduce((sum, item) => sum + (item.published ? item.words : 0), 0);
   const search = query.toLowerCase().trim();
   const visible = entries
     .filter(
@@ -157,11 +155,13 @@ function Workspace({
         {[
           ["Published", posts?.length],
           ["Local drafts", local.drafts.length],
-          ["Published words", stats?.toLocaleString()],
+          ["Published words", publishedWords?.toLocaleString()],
         ].map(([label, value]) => (
-          <div key={label} className="px-3 sm:px-6">
-            <dt className="text-xs text-muted sm:text-sm">{label}</dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">{value ?? "—"}</dd>
+          <div key={label} className="min-w-0 px-2.5 sm:px-6">
+            <dt className="min-h-8 text-xs text-muted sm:min-h-0 sm:text-sm">{label}</dt>
+            <dd className="mt-1 text-lg font-semibold tabular-nums wrap-anywhere sm:text-2xl">
+              {value ?? "—"}
+            </dd>
           </div>
         ))}
       </dl>
@@ -178,15 +178,13 @@ function Workspace({
             </button>
           ))}
         </div>
-        <p className="mt-3 text-sm text-muted">
-          Local drafts are saved in this browser on this device only.
-        </p>
+        <p className="mt-3 text-sm text-muted">Drafts are saved only in this browser.</p>
         <div className="my-5 flex gap-3 text-sm">
           <input
             aria-label="Search your articles"
             type="search"
             placeholder="Search title or content"
-            className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2.5"
+            className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2.5 placeholder:text-muted"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -215,9 +213,18 @@ function Workspace({
           </Alert>
         )}
         {loading && (
-          <p role="status" className="py-5 text-sm text-muted">
-            Loading published articles…
-          </p>
+          <div role="status" className="divide-y divide-border motion-safe:animate-pulse">
+            <span className="sr-only">Loading published articles…</span>
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="flex h-[89px] items-center justify-between gap-6">
+                <div className="w-3/5 space-y-3">
+                  <div className="h-4 rounded bg-surface-hover" />
+                  <div className="h-3 w-2/3 rounded bg-surface-hover" />
+                </div>
+                <div className="h-8 w-20 rounded bg-surface-hover" />
+              </div>
+            ))}
+          </div>
         )}
         {visible.length ? (
           <ul className="divide-y divide-border">

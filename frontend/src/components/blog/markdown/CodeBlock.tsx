@@ -18,7 +18,16 @@ export function CodeBlock({ language, children }: { language: string; children: 
       await navigator.clipboard.writeText(pre.current?.textContent ?? "");
       setLabel("Copied");
     } catch {
-      setLabel("Copy failed");
+      // LAN addresses and browsers with clipboard permissions disabled can still select text.
+      if (!pre.current) return;
+      const selection = window.getSelection();
+      if (selection) {
+        const range = document.createRange();
+        range.selectNodeContents(pre.current);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      setLabel(selection ? "Selected · copy manually" : "Copy failed");
     }
   }
 

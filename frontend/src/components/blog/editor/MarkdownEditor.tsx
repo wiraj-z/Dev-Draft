@@ -7,10 +7,18 @@ import { markdown } from "@codemirror/lang-markdown";
 import { GFM } from "@lezer/markdown";
 import { tags } from "@lezer/highlight";
 import { GripVertical } from "lucide-react";
-import { Markdown } from "../markdown/Markdown";
+import dynamic from "next/dynamic";
 import { shortcuts, Toolbar } from "./Toolbar";
 
-const Preview = memo(Markdown);
+const Preview = memo(
+  dynamic(() => import("../markdown/Markdown").then((module) => module.Markdown), {
+    loading: () => (
+      <p role="status" className="text-muted">
+        Loading preview…
+      </p>
+    ),
+  }),
+);
 const external = Annotation.define<boolean>();
 const extensions = [
   history(),

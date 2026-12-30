@@ -11,10 +11,12 @@ export default async function DashboardPage({
 }) {
   const { view } = await searchParams;
   return (
-    <AuthGuard>
-      <PageContainer>
-        <Dashboard draftsOnly={view === "drafts"} />
-      </PageContainer>
-    </AuthGuard>
+    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col">
+      <AuthGuard>
+        <PageContainer>
+          <Dashboard draftsOnly={view === "drafts"} />
+        </PageContainer>
+      </AuthGuard>
+    </div>
   );
 }

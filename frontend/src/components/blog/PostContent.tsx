@@ -30,8 +30,10 @@ export function PostContent({ post }: PostContentProps) {
               {post.author.username}
             </Link>
             <p className="text-sm text-muted mt-0.5">
-              Published {formatDateTime(post.date_posted)} · {readingStats(post.content).minutes}{" "}
-              min read
+              <time dateTime={post.date_posted}>{formatDateTime(post.date_posted)}</time> ·{" "}
+              <span className="whitespace-nowrap">
+                {readingStats(post.content).minutes} min read
+              </span>
             </p>
           </div>
         </div>
