@@ -1,5 +1,6 @@
 "use client";
 
+import { useLeaveGuard } from "@/lib/hooks/useLeaveGuard";
 import { useEffect, useState } from "react";
 import { appearance, editorOptions, type Preferences } from "@/lib/utils/preferences";
 import { usePreferences } from "@/providers/PreferencesProvider";
@@ -50,19 +51,15 @@ function Options({ editor }: { editor: boolean }) {
   );
 }
 
+function changed() {
+  return !!document.querySelector('[data-unsaved="true"]');
+}
+const leaveMessage = "Leave settings and discard unsaved changes?";
 const sections = ["Profile", "Security", "Appearance", "Editor"];
 export function Settings() {
   const [tab, setTab] = useState("Profile");
+  useLeaveGuard(changed, leaveMessage);
   useEffect(() => {
-    function changed() {
-      return document.querySelector('[data-unsaved="true"]');
-    }
-    function leave(e: BeforeUnloadEvent) {
-      if (changed()) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    }
     function follow(e: MouseEvent) {
       if (
         e.defaultPrevented ||
@@ -73,12 +70,10 @@ export function Settings() {
         !e.target.closest("a[href]")
       )
         return;
-      if (changed() && !confirm("Leave settings and discard unsaved changes?")) e.preventDefault();
+      if (changed() && !confirm(leaveMessage)) e.preventDefault();
     }
-    window.addEventListener("beforeunload", leave);
     document.addEventListener("click", follow, true);
     return () => {
-      window.removeEventListener("beforeunload", leave);
       document.removeEventListener("click", follow, true);
     };
   }, []);

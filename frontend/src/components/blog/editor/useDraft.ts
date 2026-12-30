@@ -4,10 +4,7 @@ import type { PostCreateData } from "@/types/blog";
 import { readDraft, writeDraft, storageError } from "./drafts";
 import { useFeedback } from "@/providers/FeedbackProvider";
 
-type Traversal = Event & {
-  navigationType: string;
-  destination: { sameDocument: boolean; url: string; index: number };
-};
+import { useLeaveGuard } from "@/lib/hooks/useLeaveGuard";
 
 const leaveMessage = "Leave the editor with unpublished changes?";
 
@@ -110,60 +107,9 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
     };
   }, [key, title, content, dirty, pending, conflict, cleanStatus]);
 
-  useEffect(() => {
-    function save() {
-      flush.current?.();
-    }
-    function beforeUnload(e: BeforeUnloadEvent) {
-      if (!dirty || published.current) return;
-      save();
-      e.preventDefault();
-      e.returnValue = "";
-    }
-    const path = location.pathname;
-    // A same-document history traversal bypasses both Link and beforeunload.
-    const navigation = (
-      window as Window & {
-        navigation?: EventTarget & { currentEntry: { index: number } };
-      }
-    ).navigation;
-    function navigate(event: Event) {
-      const { navigationType, destination } = event as Traversal;
-      if (
-        !dirty ||
-        published.current ||
-        navigationType !== "traverse" ||
-        !destination.sameDocument ||
-        new URL(destination.url).pathname === path
-      )
-        return;
-      save();
-      if (window.confirm(leaveMessage)) return;
-      if (event.cancelable) event.preventDefault();
-      else {
-        const delta = navigation!.currentEntry.index - destination.index;
-        setTimeout(() => history.go(delta), 0);
-      }
-    }
-    function popstate(e: PopStateEvent) {
-      if (!dirty || published.current || path === location.pathname) return;
-      save();
-      if (!window.confirm(leaveMessage)) {
-        e.stopImmediatePropagation();
-        history.forward();
-      }
-    }
-    window.addEventListener("pagehide", save);
-    window.addEventListener("beforeunload", beforeUnload);
-    if (navigation) navigation.addEventListener("navigate", navigate);
-    else window.addEventListener("popstate", popstate, true);
-    return () => {
-      window.removeEventListener("pagehide", save);
-      window.removeEventListener("beforeunload", beforeUnload);
-      navigation?.removeEventListener("navigate", navigate);
-      window.removeEventListener("popstate", popstate, true);
-    };
-  }, [dirty]);
+  const hasChanges = useCallback(() => dirty && !published.current, [dirty]);
+  const saveNow = useCallback(() => flush.current?.(), []);
+  useLeaveGuard(hasChanges, leaveMessage, saveNow);
 
   function allowLeave() {
     if (!dirty || published.current) return true;

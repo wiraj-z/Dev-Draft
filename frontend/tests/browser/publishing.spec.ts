@@ -289,3 +289,79 @@ test("reading focus and the keyboard palette work on article pages", async ({ pa
   await expect(page.locator("html")).toHaveAttribute("data-theme", "Light");
   await checkPage(page);
 });
+
+test("account forms preview a crop before upload and protect unfinished changes", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/account");
+  const username = page.getByLabel("Username");
+  await expect(username).toHaveValue("Alex");
+  await username.fill("New name");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: /DevDraft/ })
+    .click();
+  await expect(username).toHaveValue("New name");
+  let uploaded = false;
+  await page.route("**/api/users/1/picture", async (route) => {
+    uploaded =
+      route.request().method() === "PATCH" &&
+      !!route.request().postDataBuffer()?.includes("image/jpeg");
+    await route.fulfill({
+      json: {
+        id: 1,
+        username: "Alex",
+        email: "alex@example.test",
+        image_path: "/avatar",
+        image_file: "profile.jpg",
+      },
+    });
+  });
+  const buffer = await page.screenshot({ clip: { x: 0, y: 0, width: 120, height: 80 } });
+  await page
+    .getByLabel("Upload profile picture")
+    .setInputFiles({ name: "picture.png", mimeType: "image/png", buffer });
+  await expect(page.getByLabel("Cropped picture preview")).toBeVisible();
+  await page.getByLabel("Zoom").press("ArrowRight");
+  expect(uploaded).toBe(false);
+  await page.getByRole("button", { name: "Save picture" }).click();
+  await expect(page.getByText("Profile picture updated.")).toBeVisible();
+  expect(uploaded).toBe(true);
+  await page.getByRole("button", { name: "Security" }).click();
+  await page.getByLabel("New password", { exact: true }).fill("new passphrase");
+  await page.getByLabel("Show passwords").check();
+  await expect(page.getByLabel("New password", { exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await expect(username).toHaveValue("New name");
+  await checkPage(page);
+});
+
+test("article layout clears the navigation, keeps code in bounds and copies source", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text: string) => sessionStorage.setItem("copied", text) },
+    }),
+  );
+  await page.goto("/blog/1");
+  await expect(page.getByRole("link", { name: "Sign up" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    const banner = await page.getByRole("banner").boundingBox();
+    const title = await page.locator("article h1").boundingBox();
+    const code = await page.locator(".code-block").boundingBox();
+    expect(title!.y).toBeGreaterThanOrEqual(banner!.y + banner!.height);
+    expect(code!.x + code!.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied"))).toBe("const x = 1;\n");
+});
