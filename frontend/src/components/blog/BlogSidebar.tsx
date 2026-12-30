@@ -35,7 +35,7 @@ export function BlogSidebar({ currentPost }: BlogSidebarProps) {
       router.refresh();
     } catch {
       setIsConfirmOpen(false);
-      notify({message:"Couldn’t delete this post. Try again.",error:true});
+      notify({ message: "Couldn’t delete this post. Try again.", error: true });
       setIsDeleting(false);
     }
   };
@@ -68,8 +68,14 @@ export function BlogSidebar({ currentPost }: BlogSidebarProps) {
         {currentPost && <ArticleNavigation key={currentPost.id} />}
         <div className="order-3 flex w-full flex-col gap-6">
           <div className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <h3 className="text-lg font-semibold text-foreground mb-4">Your Dashboard</h3>
+            <h3 className="text-lg font-semibold text-foreground mb-4">Your workspace</h3>
             <nav className="flex flex-col gap-3">
+              <Link
+                href="/dashboard"
+                className="text-sm font-medium text-muted hover:text-brand-200"
+              >
+                Dashboard &amp; drafts
+              </Link>
               <Link
                 href={`/users/${user.id}/posts`}
                 className="text-sm font-medium text-muted hover:text-brand-200 transition-colors"

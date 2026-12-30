@@ -15,16 +15,24 @@ import { getErrorMessage } from "@/lib/utils/errors";
 import { readingStats } from "@/lib/utils/reading";
 import { MarkdownEditor } from "./editor/MarkdownEditor";
 import { PostSidebar } from "./editor/PostSidebar";
-import { draftKey, useDraft } from "./editor/useDraft";
+import { draftKey } from "./editor/drafts";
+import { useDraft } from "./editor/useDraft";
 import { exportMarkdown, readMarkdown } from "./editor/files";
 
-type Session = { userId: number; token: string; postId?: number };
+type Session = { storageKey: string; userId: number; token: string; postId?: number };
 
-export function EditorWorkspace({ postId }: { postId?: number }) {
+export function EditorWorkspace({ postId, draftId }: { postId?: number; draftId?: string }) {
   const { user, token } = useAuth();
   if (!user || !token) return null;
+  const storageKey = draftKey(user.id, postId, draftId);
   return (
-    <LoadEditor key={draftKey(user.id, postId)} userId={user.id} token={token} postId={postId} />
+    <LoadEditor
+      key={storageKey}
+      storageKey={storageKey}
+      userId={user.id}
+      token={token}
+      postId={postId}
+    />
   );
 }
 
@@ -63,11 +71,17 @@ function LoadEditor(session: Session) {
   );
 }
 
-function Studio({ userId, token, postId, baseline }: Session & { baseline: PostCreateData }) {
+function Studio({
+  storageKey,
+  userId,
+  token,
+  postId,
+  baseline,
+}: Session & { baseline: PostCreateData }) {
   const router = useRouter();
   const notify = useFeedback();
   const editing = postId !== undefined;
-  const draft = useDraft(draftKey(userId, postId), baseline, editing);
+  const draft = useDraft(storageKey, baseline, editing);
   const { title, content, setContent, setTitle } = draft;
   const { words, minutes } = useMemo(() => readingStats(content), [content]);
   const [saving, setSaving] = useState(false);
@@ -105,8 +119,8 @@ function Studio({ userId, token, postId, baseline }: Session & { baseline: PostC
     const data = { title: title.trim(), content };
     try {
       const post = editing ? await updatePost(postId, data, token) : await createPost(data, token);
-      draft.complete();
       notify({ message: editing ? "Article updated." : "Article published." });
+      draft.complete();
       router.replace(`/blog/${post.id}`);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to publish post."));

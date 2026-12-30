@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { PostCreateData } from "@/types/blog";
 
-export function draftKey(userId: number, postId?: number) {
-  return `devdraft:draft:${userId}:${postId ?? "new"}`;
-}
+import { readDraft } from "./drafts";
+import { useFeedback } from "@/providers/FeedbackProvider";
 
 type Traversal = Event & {
   navigationType: string;
@@ -12,18 +11,6 @@ type Traversal = Event & {
 
 const leaveMessage = "Leave the editor with unpublished changes?";
 
-function readDraft(key: string): { draft?: PostCreateData; failed?: boolean } {
-  try {
-    const value = localStorage.getItem(key);
-    if (value === null) return {};
-    const draft = JSON.parse(value);
-    if (typeof draft?.title === "string" && typeof draft.content === "string") return { draft };
-  } catch {
-    // Storage may be disabled or contain an incomplete entry.
-  }
-  return { failed: true };
-}
-
 function changed(a: PostCreateData, b: PostCreateData) {
   return a.title !== b.title || a.content !== b.content;
 }
@@ -31,6 +18,7 @@ function changed(a: PostCreateData, b: PostCreateData) {
 // The parent keys this session by both account and post. No writes until
 // the published baseline is loaded and recovery has been resolved.
 export function useDraft(key: string, baseline: PostCreateData, editing: boolean) {
+  const notify = useFeedback();
   const [local] = useState(() => readDraft(key));
   const [pending, setPending] = useState(
     editing && !!local.draft && changed(local.draft, baseline),
@@ -70,7 +58,11 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
       flush.current = null;
       if (published.current) return;
       try {
-        if (dirty) localStorage.setItem(key, JSON.stringify(value));
+        if (dirty)
+          localStorage.setItem(
+            key,
+            JSON.stringify({ ...value, savedAt: new Date().toISOString() }),
+          );
         else localStorage.removeItem(key);
         last.current = value;
         setStatus(dirty ? "Saved locally" : cleanStatus);
@@ -166,9 +158,10 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
     try {
       localStorage.removeItem(key);
     } catch {
-      window.alert(
-        "Published successfully, but the local draft could not be cleared on this device.",
-      );
+      notify({
+        message: "Published, but this device couldn’t clear the local draft.",
+        error: true,
+      });
     }
   }
 

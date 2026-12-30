@@ -45,7 +45,9 @@ export function Navbar() {
   const links = mainNavItems.filter((item) => !item.requiresAuth || account);
   const menu = account
     ? [
+        { href: "/dashboard", label: "Dashboard" },
         { href: "/post-create/create", label: "Write an article" },
+        { href: "/dashboard?view=drafts", label: "Local drafts" },
         { href: `/users/${account.id}/posts`, label: "My articles" },
         { href: "/account", label: "Account settings" },
       ]
