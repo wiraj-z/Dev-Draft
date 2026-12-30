@@ -1,3 +1,5 @@
+import { siteConfig } from "@/config/site";
+import { FeedbackProvider } from "@/providers/FeedbackProvider";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Footer } from "@/components/layout/Footer";
@@ -16,7 +18,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = createPageMetadata();
+export const metadata: Metadata = {
+  ...createPageMetadata(),
+  metadataBase: new URL(siteConfig.url),
+};
 
 export default function RootLayout({
   children,
@@ -24,15 +29,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <AuthProvider>
-          <Navbar />
-          {children}
-          <Footer />
+          <FeedbackProvider>
+            <Navbar />
+            {children}
+            <Footer />
+          </FeedbackProvider>
         </AuthProvider>
       </body>
     </html>

@@ -1,108 +1,164 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Menu, SquarePen, X } from "lucide-react";
 import { authNavItems, mainNavItems } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { useAuth } from "@/providers/AuthProvider";
-import { Button } from "@/components/ui/Button";
+import { Avatar } from "@/components/ui/Avatar";
 import { cn } from "@/lib/utils/cn";
 
 export function Navbar() {
   const pathname = usePathname();
-  const { isAuthenticated, isLoading, logout } = useAuth();
+  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
-  if (pathname?.startsWith("/post-create")) {
-    return null;
-  }
-
-  const visibleMainNav = mainNavItems.filter((item) => {
-    if (item.requiresAuth) {
-      return isAuthenticated;
+  useEffect(() => setOpen(false), [pathname, isAuthenticated]);
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: Event) {
+      if (!panel.current?.contains(event.target as Node)) setOpen(false);
     }
-    return true;
-  });
-
-  const visibleAuthNav = authNavItems.filter((item) => {
-    if (item.guestOnly) {
-      return !isAuthenticated && !isLoading;
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
     }
-    return true;
-  });
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  if (pathname.startsWith("/post-create")) return null;
+  const account = isAuthenticated && user;
+  const active = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const links = mainNavItems.filter((item) => !item.requiresAuth || account);
+  const menu = account
+    ? [
+        { href: "/dashboard", label: "Dashboard" },
+        { href: "/post-create/create", label: "Write an article" },
+        { href: "/dashboard?view=drafts", label: "Local drafts" },
+        { href: `/users/${account.id}/posts`, label: "My articles" },
+        { href: "/account", label: "Account settings" },
+      ]
+    : [];
+  const row =
+    "block w-full rounded-lg px-3 py-2.5 text-left text-sm text-muted hover:bg-surface-hover hover:text-foreground aria-[current]:text-brand-200";
 
   return (
-    <header className="sticky top-4 z-40 mx-auto w-full max-w-5xl px-4 sm:px-6">
-      <div className="flex h-14 items-center justify-between gap-4 rounded-2xl border border-border bg-surface/80 px-6 backdrop-blur-md shadow-sm">
-        <Link href="/" className="flex items-center gap-2 text-base font-medium tracking-tight text-foreground transition-opacity hover:opacity-80">
-          <span className="text-brand-500">◈</span>
+    <header
+      className={cn(
+        "z-40 mx-auto w-full max-w-5xl px-3 sm:px-6",
+        pathname.startsWith("/blog/") ? "mt-4" : "sticky top-4",
+      )}
+    >
+      <div className="flex h-14 items-center gap-2 rounded-2xl border border-border bg-surface/95 px-3 shadow-sm backdrop-blur-md sm:gap-6 sm:px-5">
+        <Link href="/" className="mr-auto flex items-center gap-1.5 font-medium tracking-tight">
+          <span aria-hidden className="text-brand-500">
+            ◈
+          </span>
           {siteConfig.name}
         </Link>
-
-        <div className="flex items-center gap-6">
-          <nav className="hidden items-center gap-6 md:flex" aria-label="Main">
-            {visibleMainNav.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "text-sm font-medium transition-colors hover:text-foreground",
-                  pathname === item.href || pathname.startsWith(`${item.href}/`)
-                    ? "text-foreground"
-                    : "text-muted"
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-4">
-            {isAuthenticated ? (
-              <div className="flex items-center gap-4">
-                <Link href="/post-create/create" aria-label="Create Post" title="Create Post" className="text-muted hover:text-foreground transition-colors">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 20h9"/>
-                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-                  </svg>
-                </Link>
-                <Link href="/account" aria-label="Profile" title="Profile" className="text-muted hover:text-foreground transition-colors">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
-                </Link>
-                <button 
-                  onClick={logout}
-                  className="text-sm font-medium text-muted transition-colors hover:text-foreground"
-                >
-                  Logout
-                </button>
-              </div>
+        <nav aria-label="Main" className="hidden items-center gap-6 md:flex">
+          {links.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active(href) ? "page" : undefined}
+              className="text-sm font-medium text-muted hover:text-foreground aria-[current]:text-foreground"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        {isLoading ? (
+          <span
+            role="status"
+            className="h-8 w-24 rounded-lg bg-surface-hover motion-safe:animate-pulse"
+          >
+            <span className="sr-only">Checking account…</span>
+          </span>
+        ) : account ? (
+          <Link
+            href="/post-create/create"
+            aria-label="Write an article"
+            className="flex items-center gap-2 p-2 text-sm font-medium text-muted hover:text-foreground"
+          >
+            <SquarePen size={17} />
+            <span className="hidden sm:inline">Write</span>
+          </Link>
+        ) : (
+          authNavItems.map(({ label, href }) => (
+            <Link
+              key={href}
+              href={href}
+              className={cn(
+                "whitespace-nowrap text-sm font-medium",
+                href === "/register"
+                  ? "rounded-lg bg-foreground px-2.5 py-1.5 text-background hover:opacity-90"
+                  : "text-muted hover:text-foreground",
+              )}
+            >
+              {label}
+            </Link>
+          ))
+        )}
+        <div className={cn("relative", !account && "md:hidden")} ref={panel}>
+          <button
+            ref={trigger}
+            aria-label={account ? "Account menu" : "Navigation menu"}
+            aria-expanded={open}
+            aria-controls={open ? "site-menu" : undefined}
+            onClick={() => setOpen(!open)}
+            className="grid size-9 place-items-center rounded-full hover:bg-surface-hover"
+          >
+            {account ? (
+              <Avatar imagePath={account.image_path} username={account.username} size="sm" />
+            ) : open ? (
+              <X size={18} />
             ) : (
-              <div className="flex items-center gap-4">
-                {visibleAuthNav.map((item) => {
-                  if (item.href === "/register") {
-                    return (
-                      <Link key={item.href} href={item.href}>
-                        <Button size="sm" variant="primary">
-                          {item.label}
-                        </Button>
-                      </Link>
-                    );
-                  }
-                  return (
-                    <Link 
-                      key={item.href} 
-                      href={item.href}
-                      className="text-sm font-medium text-muted transition-colors hover:text-foreground"
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
+              <Menu size={18} />
             )}
-          </div>
+          </button>
+          {open && (
+            <nav
+              id="site-menu"
+              aria-label="Quick links"
+              className="absolute right-0 top-full mt-3 w-56 rounded-xl border border-border bg-surface p-1.5 shadow-xl"
+            >
+              {account && (
+                <p className="truncate border-b border-border px-3 py-2 text-sm font-semibold">
+                  {account.username}
+                </p>
+              )}
+              {[...links, ...menu].map(({ href, label }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  aria-current={active(href) ? "page" : undefined}
+                  className={cn(row, links.some((item) => item.href === href) && "md:hidden")}
+                >
+                  {label}
+                </Link>
+              ))}
+              {account && (
+                <button className={row} onClick={logout}>
+                  Log out
+                </button>
+              )}
+            </nav>
+          )}
         </div>
       </div>
     </header>

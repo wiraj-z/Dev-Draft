@@ -1,0 +1,73 @@
+import type { PostCreateData } from "@/types/blog";
+
+export type LocalDraft = PostCreateData & {
+  savedAt?: string;
+};
+export type DraftEntry = LocalDraft & { key: string; postId?: number; href: string };
+
+export function validDraftId(id: unknown): id is string {
+  return typeof id === "string" && /^[a-f0-9]{32}$/.test(id);
+}
+
+export function newDraftPath() {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+  return "/post-create/create?draft=" + id;
+}
+
+// Keep the original "new" slot and numeric edit keys readable.
+export function draftKey(userId: number, postId?: number, id?: string) {
+  const slot = postId ?? (validDraftId(id) ? "new-" + id : "new");
+  return `devdraft:draft:${userId}:${slot}`;
+}
+
+export function readDraft(key: string): { draft?: LocalDraft; failed?: boolean } {
+  try {
+    const value = localStorage.getItem(key);
+    if (value === null) return {};
+    const draft = JSON.parse(value);
+    if (typeof draft?.title === "string" && typeof draft.content === "string") {
+      const { title, content, savedAt } = draft;
+      return {
+        draft: {
+          title,
+          content,
+          savedAt:
+            typeof savedAt === "string" && Number.isFinite(Date.parse(savedAt))
+              ? savedAt
+              : undefined,
+        },
+      };
+    }
+  } catch {
+    // Storage can be unavailable or contain incomplete entries.
+  }
+  return { failed: true };
+}
+
+export function listDrafts(userId: number) {
+  const drafts: DraftEntry[] = [];
+  const prefix = `devdraft:draft:${userId}:`;
+  let failed = false;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      const slot = key.slice(prefix.length);
+      const id = slot.startsWith("new-") ? slot.slice(4) : undefined;
+      const postId = /^[1-9]\d*$/.test(slot) ? Number(slot) : undefined;
+      if (!postId && slot !== "new" && !validDraftId(id)) continue;
+      const result = readDraft(key);
+      if (result.failed) failed = true;
+      if (!result.draft) continue;
+      const href = postId
+        ? "/post-create/edit/" + postId
+        : "/post-create/create" + (id ? "?draft=" + id : "");
+      drafts.push({ ...result.draft, key, postId, href });
+    }
+  } catch {
+    failed = true;
+  }
+  return { drafts, failed };
+}

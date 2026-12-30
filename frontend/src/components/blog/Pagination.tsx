@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/Button";
+import { Fragment } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { pageNumbers } from "@/lib/utils/discovery";
 
 type PaginationProps = {
   skip: number;
@@ -9,45 +11,51 @@ type PaginationProps = {
   basePath?: string;
 };
 
-export function Pagination({
-  skip,
-  limit,
-  total,
-  hasMore,
-  basePath = "/blog",
-}: PaginationProps) {
-  const currentPage = Math.floor(skip / limit) + 1;
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  const prevSkip = Math.max(0, skip - limit);
-  const nextSkip = skip + limit;
-
-  if (total <= limit) {
-    return null;
-  }
-
+export function Pagination({ skip, limit, total, hasMore, basePath = "/blog" }: PaginationProps) {
+  const page = Math.floor(skip / limit) + 1;
+  const count = Math.ceil(total / limit);
+  if (count <= 1) return null;
+  const pages = pageNumbers(page, count);
+  const href = (n: number) => `${basePath}?skip=${(n - 1) * limit}&limit=${limit}`;
+  const style =
+    "inline-flex min-w-7 h-9 px-1 sm:min-w-9 items-center justify-center rounded-lg text-sm text-muted hover:bg-surface-hover hover:text-foreground aria-[current]:bg-foreground aria-[current]:text-background";
   return (
-    <div className="mt-12 flex items-center justify-between gap-4 border-t border-border pt-8">
-      <p className="text-sm font-medium text-muted">
-        Page {currentPage} of {totalPages} <span className="mx-2 text-border">|</span> {total} posts
-      </p>
-
-      <div className="flex gap-3">
-        {skip > 0 ? (
-          <Link href={`${basePath}?skip=${prevSkip}&limit=${limit}`}>
-            <Button variant="secondary" size="sm">
-              Previous
-            </Button>
+    <nav
+      aria-label="Article pages"
+      className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6"
+    >
+      <span className="text-sm text-muted">
+        Page {page} of {count} · {total} articles
+      </span>
+      <div className="flex flex-wrap items-center gap-1">
+        {page > 1 && (
+          <Link href={href(page - 1)} className={style} aria-label="Previous page">
+            <ChevronLeft size={17} />
           </Link>
-        ) : null}
-
-        {hasMore ? (
-          <Link href={`${basePath}?skip=${nextSkip}&limit=${limit}`}>
-            <Button variant="secondary" size="sm">
-              Next
-            </Button>
+        )}
+        {pages.map((n, i) => (
+          <Fragment key={n}>
+            {n - pages[i - 1] > 1 && (
+              <span aria-hidden className="text-muted">
+                …
+              </span>
+            )}
+            <Link
+              href={href(n)}
+              aria-label={`Page ${n}`}
+              aria-current={n === page ? "page" : undefined}
+              className={style}
+            >
+              {n}
+            </Link>
+          </Fragment>
+        ))}
+        {hasMore && (
+          <Link href={href(page + 1)} className={style} aria-label="Next page">
+            <ChevronRight size={17} />
           </Link>
-        ) : null}
+        )}
       </div>
-    </div>
+    </nav>
   );
 }

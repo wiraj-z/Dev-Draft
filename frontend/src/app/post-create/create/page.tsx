@@ -7,11 +7,16 @@ export const metadata = createPageMetadata({
   path: "/create",
 });
 
-export default function CreatePostPage() {
+export default async function CreatePostPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ draft?: string }>;
+}) {
+  const { draft } = await searchParams;
   return (
     <AuthGuard>
-      <main className="flex h-screen w-full flex-col bg-background">
-        <EditorWorkspace />
+      <main className="flex h-dvh w-full flex-col bg-background">
+        <EditorWorkspace draftId={draft} />
       </main>
     </AuthGuard>
   );

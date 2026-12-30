@@ -1,93 +1,66 @@
 import Link from "next/link";
+import { BlogCard } from "@/components/blog/BlogCard";
 import { BlogList } from "@/components/blog/BlogList";
+import { HomeActions } from "@/components/blog/HomeActions";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { paginationConfig } from "@/config/pagination";
 import { createPageMetadata } from "@/config/seo";
 import { siteConfig } from "@/config/site";
 import { getPosts } from "@/lib/api/posts";
-import { ApiError } from "@/lib/utils/errors";
 
-export const metadata = createPageMetadata({
-  title: "Home",
-  description: siteConfig.description,
-  path: "/",
-});
+export const metadata = createPageMetadata({ title: "Home", path: "/" });
 
 export default async function HomePage() {
-  let posts = null;
-  let errorMessage: string | null = null;
-
-  try {
-    const response = await getPosts({
-      skip: 0,
-      limit: paginationConfig.homeRecentPosts,
-    });
-    posts = response.posts;
-  } catch (error) {
-    errorMessage =
-      error instanceof ApiError
-        ? error.message
-        : "Unable to load recent posts.";
-  }
-
+  const data = await getPosts({ skip: 0, limit: paginationConfig.homeRecentPosts + 1 }).catch(
+    () => null,
+  );
+  const [latest, ...recent] = data?.posts ?? [];
   return (
-    <>
-      <PageContainer className="py-16">
-        <p className="text-sm font-semibold uppercase tracking-widest text-brand-500 mb-4">
-          Developer Blog
-        </p>
-        <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-4xl sm:leading-tight">
-          Build. Learn. Experiment. Share.
-        </h1>
-        <p className="mt-4 text-m leading-relaxed text-muted max-w-2xl">
-          {siteConfig.description}
-        </p>
-        <div className="mt-10 flex flex-wrap gap-4">
-          <Link href="/blog">
-            <Button size="lg">Explore Articles</Button>
-          </Link>
-          <Link href="/register">
-            <Button size="lg" variant="secondary" className="w-full sm:w-auto">
-              Join Community
-            </Button>
-          </Link>
+    <PageContainer>
+      <section className="grid items-center gap-9 py-6 md:grid-cols-2 md:gap-12 md:py-14">
+        <div>
+          <p className="mb-5 font-mono text-sm text-brand-200">Developer blog</p>
+          <h1 className="text-4xl leading-[1.1] font-bold tracking-tight sm:text-5xl lg:text-[3.5rem]">
+            Build. Learn.
+            <br />
+            Experiment. Share.
+          </h1>
+          <p className="mt-5 max-w-md leading-7 text-muted">{siteConfig.description}</p>
+          <HomeActions />
         </div>
-
-        <div className="mb-10 mt-10 flex items-end justify-between gap-4 border-b border-border pb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-foreground tracking-tight">
-              Recent Articles
-            </h2>
-            <p className="mt-2 text-sm text-muted">
-              The latest thoughts and tutorials from the community.
-            </p>
-          </div>
-          <Link
-            href="/blog"
-            className="text-sm font-medium text-brand-500 transition-colors hover:text-brand-400 flex items-center gap-1"
-          >
-            View all <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-
-        {errorMessage ? (
-          <EmptyState title="Could not load posts" description={errorMessage} />
-        ) : posts && posts.length > 0 ? (
-          <BlogList posts={posts} />
-        ) : (
+        {latest ? (
+          <BlogCard post={latest} featured />
+        ) : data ? (
           <EmptyState
             title="No articles yet"
-            description="Be the first to publish something on the blog."
+            description="Share the first article on DevDraft."
             action={
-              <Link href="/post-create/create">
-                <Button>Create a post</Button>
+              <Link href="/post-create/create" className="text-brand-200">
+                Write an article →
               </Link>
             }
           />
+        ) : (
+          <ErrorState
+            title="Couldn’t load recent articles"
+            message="Check your connection or try again in a moment."
+            retry
+          />
         )}
-      </PageContainer>
-    </>
+      </section>
+      {recent.length > 0 && (
+        <section className="mt-5 border-t border-border pt-8">
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <h2 className="text-2xl font-semibold tracking-tight">Recent articles</h2>
+            <Link href="/blog" className="text-sm text-brand-200 hover:text-foreground">
+              View all →
+            </Link>
+          </div>
+          <BlogList posts={recent} />
+        </section>
+      )}
+    </PageContainer>
   );
 }
