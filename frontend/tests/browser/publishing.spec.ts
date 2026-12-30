@@ -2,7 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 async function signIn(page: Page) {
-  await page.addInitScript(() => localStorage.setItem("devdraft_access_token", "fixture"));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("initialized")) {
+      localStorage.setItem("devdraft_access_token", "fixture");
+      sessionStorage.setItem("initialized", "yes");
+    }
+  });
 }
 
 async function checkPage(page: Page) {
@@ -95,4 +100,80 @@ test("a new local draft can be resumed, published, edited and deleted", async ({
   await page.getByRole("dialog").getByText("Delete", { exact: true }).click();
   await expect(page).toHaveURL(/\/blog$/);
   await expect(page.getByText("Updated example")).toHaveCount(0);
+});
+
+test("the dashboard keeps independent drafts and supports retrying a failed post list", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "devdraft:draft:1:new",
+      JSON.stringify({ title: "Legacy draft", content: "Body" }),
+    );
+    localStorage.setItem(
+      "devdraft:draft:2:new",
+      JSON.stringify({ title: "Other account", content: "Private" }),
+    );
+  });
+  await page.route("**/api/users/1/posts", (route) => route.abort(), { times: 1 });
+  await page.goto("/dashboard");
+  await expect(page.getByText("Legacy draft")).toBeVisible();
+  await expect(page.getByText("Other account")).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Article 3", { exact: true })).toBeVisible();
+  await checkPage(page);
+
+  await page.getByRole("button", { name: "New article" }).click();
+  await page.getByLabel("Post title").fill("Second draft");
+  await expect(page.getByText("Saved locally", { exact: false })).toBeVisible();
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goBack();
+  await page.getByRole("button", { name: "Local drafts", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Resume" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Delete Second draft" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Resume" })).toHaveCount(1);
+  await expect(page.getByText("Legacy draft")).toBeVisible();
+});
+
+test("the editor keeps local work after a publish error and renders untrusted content safely", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route("**/api/posts", (route) =>
+    route.fulfill({ status: 503, json: { detail: "Try later" } }),
+  );
+  await page.goto("/post-create/create");
+  await page.getByLabel("Post title").fill("Retry this");
+  const content =
+    "## Title\n\n[bad](javascript:alert(1)) <script>alert(1)</script>\n\n```js\nconst n = 2;\n```";
+  await page.getByRole("textbox", { name: "Markdown body" }).fill(content);
+  await page.getByRole("button", { name: "Split", exact: true }).click();
+  await expect(page.locator(".markdown .hljs-keyword")).toHaveText("const");
+  await expect(page.locator(".markdown script,.markdown a[href^='javascript:']")).toHaveCount(0);
+  await expect(page.getByText("Saved locally", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText("Try later")).toBeVisible();
+  const raw = await page.evaluate(() => localStorage.getItem("devdraft:draft:1:new"));
+  expect(JSON.parse(raw!).content).toEqual(content);
+  await page.setViewportSize({ width: 375, height: 768 });
+  await expect(page.getByRole("button", { name: "Split", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.locator(".markdown .hljs-keyword")).toHaveText("const");
+});
+
+test("guest navigation and account controls follow the signed-in state", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await page.getByLabel("Account menu").click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("link", { name: "Join community" })).toBeVisible();
+  await page.getByRole("link", { name: "Log in", exact: true }).click();
+  await page.getByLabel("Email").fill("not-an-email");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login$/);
 });
