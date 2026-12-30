@@ -78,15 +78,18 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
           <Discovery
             key={data.skip + "-" + data.limit}
             total={data.total}
-            items={data.posts.map((post) => ({
-              id: post.id,
-              title: post.title,
-              content: post.content,
-              author: post.author.username,
-              date: post.date_posted,
-              minutes: readingStats(post.content).minutes,
-              card: <BlogCard post={post} />,
-            }))}
+            items={data.posts.map((post) => {
+              const { minutes } = readingStats(post.content);
+              return {
+                id: post.id,
+                title: post.title,
+                content: post.content,
+                author: post.author.username,
+                date: post.date_posted,
+                minutes,
+                card: <BlogCard post={post} minutes={minutes} />,
+              };
+            })}
           />
           <Pagination
             skip={data.skip}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useDeferredValue, type ReactNode } from "react";
+import { useState, useDeferredValue, useMemo, type ReactNode } from "react";
 import { LayoutGrid, List, Search } from "lucide-react";
 import { filterArticles, initialFilters, type SearchItem } from "@/lib/utils/discovery";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -16,7 +16,9 @@ export function Discovery({
   const [filters, setFilters] = useState(initialFilters);
   const [grid, setGrid] = useState(true);
   const deferred = useDeferredValue(filters);
-  const visible = filterArticles(items, deferred);
+  const visible = useMemo(() => filterArticles(items, deferred), [items, deferred]);
+  const filtering =
+    filters.author || filters.query || filters.duration || filters.order !== initialFilters.order;
   const authors = [...new Set(items.map((item) => item.author))].sort();
   const select = "min-w-0 rounded-lg border border-border bg-surface px-2 py-2.5 text-sm";
   const reset = () => setFilters(initialFilters);
@@ -87,17 +89,23 @@ export function Discovery({
       </div>
       <div className="my-5 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
         <p role="status">
-          {visible.length} of {items.length} on this page{" "}
-          {total > items.length && "· Search, filters and sorting apply to this page only."}
+          {visible.length} of {items.length} articles
+          {total > items.length && " · Filtering this page only"}
         </p>
-        {filters !== initialFilters && (
+        {filtering && (
           <button className="text-brand-200" onClick={reset}>
             Reset filters
           </button>
         )}
       </div>
       {visible.length ? (
-        <div className={grid ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-3"}>
+        <div
+          className={
+            grid
+              ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+              : "article-list grid divide-y divide-border border-y border-border"
+          }
+        >
           {visible.map((item) => (
             <div key={item.id} className="min-w-0">
               {item.card}

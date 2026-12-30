@@ -18,7 +18,7 @@ export function Pagination({ skip, limit, total, hasMore, basePath = "/blog" }: 
   const pages = pageNumbers(page, count);
   const href = (n: number) => `${basePath}?skip=${(n - 1) * limit}&limit=${limit}`;
   const style =
-    "inline-flex size-9 items-center justify-center rounded-lg text-sm text-muted hover:bg-surface-hover hover:text-foreground aria-[current]:bg-foreground aria-[current]:text-background";
+    "inline-flex min-w-7 h-9 px-1 sm:min-w-9 items-center justify-center rounded-lg text-sm text-muted hover:bg-surface-hover hover:text-foreground aria-[current]:bg-foreground aria-[current]:text-background";
   return (
     <nav
       aria-label="Article pages"
@@ -27,7 +27,7 @@ export function Pagination({ skip, limit, total, hasMore, basePath = "/blog" }: 
       <span className="text-sm text-muted">
         Page {page} of {count} · {total} articles
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {page > 1 && (
           <Link href={href(page - 1)} className={style} aria-label="Previous page">
             <ChevronLeft size={17} />

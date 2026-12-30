@@ -7,7 +7,15 @@ import { readingStats } from "@/lib/utils/reading";
 import { cn } from "@/lib/utils/cn";
 import type { Post } from "@/types/blog";
 
-export function BlogCard({ post, featured = false }: { post: Post; featured?: boolean }) {
+export function BlogCard({
+  post,
+  featured = false,
+  minutes = readingStats(post.content).minutes,
+}: {
+  post: Post;
+  featured?: boolean;
+  minutes?: number;
+}) {
   const summary = excerpt(post.content, featured ? 220 : 160);
   return (
     <article
@@ -25,7 +33,7 @@ export function BlogCard({ post, featured = false }: { post: Post; featured?: bo
         ) : (
           <time dateTime={post.date_posted}>{formatDate(post.date_posted)}</time>
         )}
-        <span>{readingStats(post.content).minutes} min read</span>
+        <span>{minutes} min read</span>
       </div>
       <h2
         className={cn(
@@ -56,7 +64,7 @@ export function BlogCard({ post, featured = false }: { post: Post; featured?: bo
             imagePath={post.author.image_path}
             username={post.author.username}
             size="sm"
-            className="shrink-0 ring-0"
+            className="shrink-0"
           />
           <span className="truncate">{post.author.username}</span>
         </Link>
