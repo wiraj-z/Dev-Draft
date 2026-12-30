@@ -1,12 +1,13 @@
 import { useDeferredValue, useEffect, useRef, useState, memo } from "react";
-import { EditorView, keymap, placeholder } from "@codemirror/view";
-import { EditorState, Annotation } from "@codemirror/state";
+import { EditorView, keymap, placeholder, lineNumbers } from "@codemirror/view";
+import { EditorState, Annotation, Compartment } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdown } from "@codemirror/lang-markdown";
 import { GFM } from "@lezer/markdown";
 import { tags } from "@lezer/highlight";
 import { GripVertical } from "lucide-react";
+import { usePreferences } from "@/providers/PreferencesProvider";
 import dynamic from "next/dynamic";
 import { shortcuts, Toolbar } from "./Toolbar";
 
@@ -20,11 +21,12 @@ const Preview = memo(
   }),
 );
 const external = Annotation.define<boolean>();
+const settings = new Compartment();
 const extensions = [
   history(),
   markdown({ extensions: GFM, completeHTMLTags: false }),
   keymap.of([...shortcuts, ...historyKeymap, ...defaultKeymap]),
-  EditorView.lineWrapping,
+  settings.of([]),
   EditorView.contentAttributes.of({ "aria-label": "Markdown body", "aria-multiline": "true" }),
   placeholder("Start writing in Markdown…"),
   syntaxHighlighting(
@@ -45,12 +47,15 @@ const extensions = [
       ".cm-scroller": {
         overflow: "auto",
         fontFamily: "var(--font-geist-mono), monospace",
-        fontSize: "1rem",
-        lineHeight: "1.85",
+      },
+      ".cm-gutters": {
+        backgroundColor: "var(--background)",
+        color: "var(--muted)",
+        borderColor: "var(--border)",
       },
       ".cm-content": {
         margin: "0 auto",
-        maxWidth: "51rem",
+
         padding: "1.75rem 1.2rem 35vh",
         caretColor: "var(--foreground)",
       },
@@ -74,7 +79,12 @@ export function MarkdownEditor({ content, onChange }: EditorProps) {
   const preview = useRef<HTMLElement>(null);
   const previewScroll = useRef(0);
   const panels = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<Mode>("Write");
+  const { values } = usePreferences();
+  const [mode, setMode] = useState<Mode>(() =>
+    values.startMode === "Split" && !window.matchMedia("(min-width: 48rem)").matches
+      ? "Write"
+      : values.startMode,
+  );
   const [ratio, setRatio] = useState(50);
   const ending = useRef("\n");
   const source = useRef(content);
@@ -114,6 +124,36 @@ export function MarkdownEditor({ content, onChange }: EditorProps) {
       view.current = null;
     };
   }, [onChange]);
+
+  useEffect(() => {
+    const editor = view.current!;
+    editor.dispatch({
+      effects: settings.reconfigure([
+        values.wrap === "On" ? EditorView.lineWrapping : [],
+        values.lineNumbers === "On" ? lineNumbers() : [],
+        EditorView.theme({
+          ".cm-scroller": { fontSize: values.editorSize + "px", lineHeight: values.lineHeight },
+          ".cm-content": { maxWidth: values.wrap === "On" ? "51rem" : "none" },
+        }),
+      ]),
+    });
+  }, [values, onChange]);
+
+  useEffect(() => {
+    if (mode !== "Split" || values.sync !== "On") return;
+    const source = view.current!.scrollDOM;
+    const target = preview.current!;
+    function sync() {
+      const fraction = source.scrollTop / Math.max(1, source.scrollHeight - source.clientHeight);
+      target.scrollTo({
+        top: fraction * (target.scrollHeight - target.clientHeight),
+        behavior: "instant",
+      });
+    }
+    source.addEventListener("scroll", sync);
+    sync();
+    return () => source.removeEventListener("scroll", sync);
+  }, [mode, values.sync, onChange]);
 
   useEffect(() => {
     const editor = view.current!;

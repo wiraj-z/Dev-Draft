@@ -27,15 +27,14 @@ export function ProfileForm() {
     event.preventDefault();
     setError(null);
     setMessage(null);
+    if (!username.trim()) return setError("Enter a username.");
     setIsLoading(true);
 
     try {
-      const updatedUser = await updateUser(
-        userId,
-        { username, email },
-        accessToken,
-      );
+      const updatedUser = await updateUser(userId, { username, email }, accessToken);
       setUser(updatedUser);
+      setUsername(updatedUser.username);
+      setEmail(updatedUser.email);
       setMessage("Profile updated successfully.");
     } catch (err) {
       setError(getErrorMessage(err, "Unable to update profile"));
@@ -45,13 +44,18 @@ export function ProfileForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form
+      data-unsaved={username !== user.username || email !== user.email}
+      onSubmit={handleSubmit}
+      className="space-y-5"
+    >
       {error ? <Alert variant="error">{error}</Alert> : null}
       {message ? <Alert variant="success">{message}</Alert> : null}
 
       <Input
         label="Username"
         name="username"
+        disabled={isLoading}
         required
         maxLength={50}
         value={username}
@@ -62,6 +66,7 @@ export function ProfileForm() {
         label="Email"
         name="email"
         type="email"
+        disabled={isLoading}
         required
         value={email}
         onChange={(event) => setEmail(event.target.value)}

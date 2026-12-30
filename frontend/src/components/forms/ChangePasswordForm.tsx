@@ -9,6 +9,7 @@ import { getErrorMessage } from "@/lib/utils/errors";
 import { useAuth } from "@/providers/AuthProvider";
 
 export function ChangePasswordForm() {
+  const [visible, setVisible] = useState(false);
   const { token } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -57,14 +58,18 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form
+      data-unsaved={!!(currentPassword || newPassword || confirmPassword)}
+      onSubmit={handleSubmit}
+      className="space-y-5"
+    >
       {error ? <Alert variant="error">{error}</Alert> : null}
       {message ? <Alert variant="success">{message}</Alert> : null}
 
       <Input
         label="Current password"
         name="current_password"
-        type="password"
+        type={visible ? "text" : "password"}
         autoComplete="current-password"
         required
         value={currentPassword}
@@ -74,7 +79,7 @@ export function ChangePasswordForm() {
       <Input
         label="New password"
         name="new_password"
-        type="password"
+        type={visible ? "text" : "password"}
         autoComplete="new-password"
         required
         minLength={8}
@@ -85,7 +90,7 @@ export function ChangePasswordForm() {
       <Input
         label="Confirm new password"
         name="confirm_password"
-        type="password"
+        type={visible ? "text" : "password"}
         autoComplete="new-password"
         required
         minLength={8}
@@ -93,6 +98,18 @@ export function ChangePasswordForm() {
         onChange={(event) => setConfirmPassword(event.target.value)}
       />
 
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} />{" "}
+        Show passwords
+      </label>
+      <p className="text-sm text-muted" role="status">
+        {newPassword.length < 8
+          ? "Use at least 8 characters."
+          : newPassword.length < 15
+            ? "Meets minimum length. A longer passphrase is stronger."
+            : "Good length. Use a unique passphrase."}
+        {confirmPassword && confirmPassword !== newPassword && " Passwords don’t match."}
+      </p>
       <Button type="submit" isLoading={isLoading}>
         Update password
       </Button>

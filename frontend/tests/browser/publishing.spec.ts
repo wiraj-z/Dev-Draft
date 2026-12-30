@@ -177,3 +177,22 @@ test("guest navigation and account controls follow the signed-in state", async (
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("author timeline and browser preferences work across pages", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/users/1/posts");
+  await expect(page.getByRole("heading", { name: "April 2026" })).toBeVisible();
+  await page.getByRole("searchbox").fill("compilers");
+  await expect(page.locator("article")).toHaveCount(1);
+  await page.getByRole("link", { name: "Edit profile" }).click();
+  await page.getByRole("button", { name: "Appearance" }).click();
+  await page.getByLabel("Theme").selectOption("Light");
+  await page.getByRole("button", { name: "Editor", exact: true }).click();
+  await page.getByLabel("Line numbers").selectOption("On");
+  await page.getByLabel("Open editor in").selectOption("Split");
+  await checkPage(page);
+  await page.goto("/post-create/create");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "Light");
+  await expect(page.locator(".cm-lineNumbers")).toBeVisible();
+  await expect(page.getByLabel("Article preview")).toBeVisible();
+});

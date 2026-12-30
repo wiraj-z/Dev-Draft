@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Discovery } from "@/components/blog/Discovery";
-import { BlogCard } from "@/components/blog/BlogCard";
-import { readingStats } from "@/lib/utils/reading";
+import { articleItem } from "@/components/blog/BlogCard";
 import { Pagination } from "@/components/blog/Pagination";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -78,18 +77,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
           <Discovery
             key={data.skip + "-" + data.limit}
             total={data.total}
-            items={data.posts.map((post) => {
-              const { minutes } = readingStats(post.content);
-              return {
-                id: post.id,
-                title: post.title,
-                content: post.content,
-                author: post.author.username,
-                date: post.date_posted,
-                minutes,
-                card: <BlogCard post={post} minutes={minutes} />,
-              };
-            })}
+            items={data.posts.map(articleItem)}
           />
           <Pagination
             skip={data.skip}

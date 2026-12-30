@@ -76,3 +76,16 @@ export function BlogCard({
     </article>
   );
 }
+
+export function articleItem(post: Post) {
+  const { minutes } = readingStats(post.content);
+  return {
+    id: post.id,
+    title: post.title,
+    content: post.content,
+    author: post.author.username,
+    date: post.date_posted,
+    minutes,
+    card: <BlogCard post={post} minutes={minutes} />,
+  };
+}

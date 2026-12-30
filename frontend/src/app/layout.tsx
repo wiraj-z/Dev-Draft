@@ -6,6 +6,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
 import { createPageMetadata } from "@/config/seo";
 import { AuthProvider } from "@/providers/AuthProvider";
+import { PreferencesProvider } from "@/providers/PreferencesProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,13 +30,24 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html
+      suppressHydrationWarning
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
       <body className="flex min-h-full flex-col">
+        <script>{`try {
+          const {theme} = JSON.parse(localStorage.getItem("devdraft:preferences") || "{}");
+          if (theme === "Light" || (theme === "System" && matchMedia("(prefers-color-scheme: light)").matches))
+            document.documentElement.dataset.theme = "Light";
+        } catch {}`}</script>
         <AuthProvider>
           <FeedbackProvider>
-            <Navbar />
-            {children}
-            <Footer />
+            <PreferencesProvider>
+              <Navbar />
+              {children}
+              <Footer />
+            </PreferencesProvider>
           </FeedbackProvider>
         </AuthProvider>
       </body>
