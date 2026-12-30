@@ -271,3 +271,21 @@ test("slash commands, Markdown checks, templates and file handling", async ({ pa
   const { readFile } = await import("node:fs/promises");
   expect(await readFile(await (await download).path(), "utf8")).toEqual(markdown);
 });
+
+test("reading focus and the keyboard palette work on article pages", async ({ page }) => {
+  await page.goto("/blog/1");
+  await expect(page.getByRole("link", { name: "Sign up" })).toBeVisible();
+  await page.getByLabel("Reading focus").click();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  const search = dialog.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  await search.fill("TypeScript");
+  await expect(dialog.getByRole("link")).toHaveCount(1);
+  await search.fill("Light theme");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "Light");
+  await checkPage(page);
+});

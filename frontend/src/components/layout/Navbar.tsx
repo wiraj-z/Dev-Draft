@@ -8,6 +8,7 @@ import { authNavItems, mainNavItems } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { useAuth } from "@/providers/AuthProvider";
 import { Avatar } from "@/components/ui/Avatar";
+import { CommandPalette } from "./CommandPalette";
 import { cn } from "@/lib/utils/cn";
 
 export function Navbar() {
@@ -81,6 +82,11 @@ export function Navbar() {
             </Link>
           ))}
         </nav>
+        <CommandPalette
+          key={pathname + user?.id}
+          items={[...links, ...(account ? menu : authNavItems)]}
+          userId={user?.id}
+        />
         {isLoading ? (
           <span
             role="status"

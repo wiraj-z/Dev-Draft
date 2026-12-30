@@ -11,7 +11,7 @@ const Context = createContext<{
 }>({ values: defaults, update: () => {} });
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
-  const [values, setValues] = useState(defaults);
+  const [values, setValues] = useState<Preferences | null>(null);
   const notify = useFeedback();
   useEffect(() => {
     function load(event?: StorageEvent) {
@@ -27,13 +27,23 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     return () => window.removeEventListener("storage", load);
   }, []);
   useEffect(() => {
+    if (!values) return;
+    const preferences = values;
     const media = window.matchMedia("(prefers-color-scheme: light)");
     function apply() {
       const root = document.documentElement.dataset;
-      root.theme = values.theme === "System" ? (media.matches ? "Light" : "Dark") : values.theme;
-      root.motion = values.reduceMotion;
-      root.readingSize = values.readingSize;
-      root.readingWidth = values.readingWidth;
+      const theme =
+        preferences.theme === "System" ? (media.matches ? "Light" : "Dark") : preferences.theme;
+      if (root.theme !== theme) {
+        // Apply background and text together so links don't fade through low contrast.
+        root.switchingTheme = "";
+        root.theme = theme;
+        window.getComputedStyle(document.body).getPropertyValue("color");
+        delete root.switchingTheme;
+      }
+      root.motion = preferences.reduceMotion;
+      root.readingSize = preferences.readingSize;
+      root.readingWidth = preferences.readingWidth;
     }
     apply();
     media.addEventListener("change", apply);
@@ -51,7 +61,9 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       });
     }
   }
-  return <Context.Provider value={{ values, update }}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={{ values: values ?? defaults, update }}>{children}</Context.Provider>
+  );
 }
 
 export const usePreferences = () => useContext(Context);

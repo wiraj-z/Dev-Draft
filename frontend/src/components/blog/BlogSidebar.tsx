@@ -11,7 +11,7 @@ import { ArticleNavigation } from "./ArticleNavigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type BlogSidebarProps = {
-  currentPost?: Pick<Post, "id" | "author">;
+  currentPost?: Pick<Post, "id" | "author" | "title">;
 };
 
 export function BlogSidebar({ currentPost }: BlogSidebarProps) {
@@ -47,7 +47,9 @@ export function BlogSidebar({ currentPost }: BlogSidebarProps) {
   if (!isAuthenticated || !user) {
     return (
       <aside className={sidebarClass}>
-        {currentPost && <ArticleNavigation key={currentPost.id} />}
+        {currentPost && (
+          <ArticleNavigation key={currentPost.id} id={currentPost.id} title={currentPost.title} />
+        )}
         <div className="order-3 w-full rounded-xl border border-border bg-surface p-6 shadow-sm">
           <h3 className="text-lg font-semibold text-foreground mb-4">Welcome</h3>
           <p className="text-sm text-muted mb-4">Log in to create and manage your own posts.</p>
@@ -65,7 +67,9 @@ export function BlogSidebar({ currentPost }: BlogSidebarProps) {
   return (
     <>
       <aside className={sidebarClass}>
-        {currentPost && <ArticleNavigation key={currentPost.id} />}
+        {currentPost && (
+          <ArticleNavigation key={currentPost.id} id={currentPost.id} title={currentPost.title} />
+        )}
         <div className="order-3 flex w-full flex-col gap-6">
           <div className="rounded-xl border border-border bg-surface p-6 shadow-sm">
             <h3 className="text-lg font-semibold text-foreground mb-4">Your workspace</h3>

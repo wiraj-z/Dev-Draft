@@ -110,7 +110,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       <div className="contents lg:block lg:flex-1 lg:w-full lg:min-w-0 lg:max-w-4xl">
         <PostContent post={post} />
       </div>
-      <BlogSidebar currentPost={{ id: post.id, author: post.author }} />
+      <BlogSidebar currentPost={{ id: post.id, author: post.author, title: post.title }} />
     </PageContainer>
   );
 }

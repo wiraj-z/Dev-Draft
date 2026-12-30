@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export function ArticleNavigation() {
+import { useAuth } from "@/providers/AuthProvider";
+import { recentArticles, rememberArticle } from "@/lib/utils/recent";
+
+export function ArticleNavigation({ id, title }: { id: number; title: string }) {
+  const { user, isLoading } = useAuth();
+  const userId = user?.id;
+  const [resume, setResume] = useState("");
   const progress = useRef<HTMLDivElement>(null);
   const [headings, setHeadings] = useState<HTMLElement[]>([]);
   const [active, setActive] = useState("");
@@ -14,6 +20,14 @@ export function ArticleNavigation() {
       (section) => section.textContent.trim(),
     );
     setHeadings(sections);
+    if (!isLoading) {
+      const previous = recentArticles(userId).find((item) => item.id === id);
+      const section = sections.find((s) => s.id === previous?.section)?.id;
+      if (section && !location.hash) setResume(section);
+      rememberArticle({ id, title, section }, userId);
+    }
+    let saved = "";
+    let scrolled = false;
 
     const measure = () => {
       const { top, height } = body.getBoundingClientRect();
@@ -25,20 +39,30 @@ export function ArticleNavigation() {
         if (section.getBoundingClientRect().top > 115) break;
         current = section;
       }
-      setActive((fraction === 1 && distance > 0 ? sections.at(-1) : current)?.id ?? "");
+      const next = (fraction === 1 && distance > 0 ? sections.at(-1) : current)?.id ?? "";
+      setActive(next);
+      if (!isLoading && scrolled && saved !== next && distance > 0) {
+        saved = next;
+        setResume("");
+        rememberArticle({ id, title, section: next }, userId);
+      }
     };
 
+    function scroll() {
+      scrolled = true;
+      measure();
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(body);
-    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("scroll", scroll, { passive: true });
     window.addEventListener("resize", measure);
     measure();
     return () => {
       observer.disconnect();
-      window.removeEventListener("scroll", measure);
+      window.removeEventListener("scroll", scroll);
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [id, title, userId, isLoading]);
 
   return (
     <>
@@ -54,6 +78,11 @@ export function ArticleNavigation() {
           className="order-1 mx-auto w-full max-w-3xl border-b border-border pb-5"
         >
           <h2 className="mb-3 text-sm font-medium">On this page</h2>
+          {resume && (
+            <a className="mb-3 block text-sm text-brand-200" href={"#" + resume}>
+              Resume reading
+            </a>
+          )}
           <ul className="max-h-[min(40dvh,24rem)] overflow-y-auto">
             {headings.map((section) => (
               <li key={section.id}>

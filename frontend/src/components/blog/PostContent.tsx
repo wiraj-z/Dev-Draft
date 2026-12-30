@@ -1,3 +1,4 @@
+import { ReaderTools } from "./ReaderTools";
 import { readingStats } from "@/lib/utils/reading";
 import Link from "next/link";
 import { Markdown } from "./markdown/Markdown";
@@ -13,9 +14,7 @@ export function PostContent({ post }: PostContentProps) {
   return (
     <article className="contents wrap-anywhere lg:block">
       <header className="mx-auto w-full max-w-3xl border-b border-border pb-8">
-        <p className="text-sm font-semibold uppercase tracking-widest text-brand-200 mb-4">
-          Article
-        </p>
+        <ReaderTools title={post.title} />
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-foreground sm:text-5xl leading-tight">
           {post.title}
         </h1>

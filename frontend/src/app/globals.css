@@ -150,3 +150,11 @@ button:enabled, summary { cursor: pointer; }
   body, body * { color: black !important; background: white !important; }
   .markdown pre { white-space: pre-wrap; }
 }
+
+body:has([data-reader-tools][data-focus="true"]) > :is(header, footer),
+main:has([data-reader-tools][data-focus="true"]) aside > :not([aria-hidden]) {
+  display: none;
+}
+main:has([data-reader-tools][data-focus="true"]) aside { display: contents; }
+main:has([data-reader-tools][data-focus="true"]) { justify-content: center; }
+:root[data-switching-theme] * { transition: none !important; }
