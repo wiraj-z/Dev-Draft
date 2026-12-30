@@ -10,7 +10,7 @@ export const metadata = createPageMetadata({
 export default function CreatePostPage() {
   return (
     <AuthGuard>
-      <main className="flex h-screen w-full flex-col bg-background">
+      <main className="flex h-dvh w-full flex-col bg-background">
         <EditorWorkspace />
       </main>
     </AuthGuard>

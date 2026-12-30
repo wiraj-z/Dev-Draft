@@ -21,7 +21,7 @@ export default async function EditPostPage({ params }: EditPostPageProps) {
 
   return (
     <AuthGuard>
-      <main className="flex h-screen w-full flex-col bg-background">
+      <main className="flex h-dvh w-full flex-col bg-background">
         <EditorWorkspace postId={postId} />
       </main>
     </AuthGuard>

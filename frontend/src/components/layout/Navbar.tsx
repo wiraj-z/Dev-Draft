@@ -31,7 +31,10 @@ export function Navbar() {
   });
 
   return (
-    <header className="sticky top-4 z-40 mx-auto w-full max-w-5xl px-4 sm:px-6">
+    <header className={cn(
+      "z-40 mx-auto w-full max-w-5xl px-4 sm:px-6",
+      pathname.startsWith("/blog/") ? "mt-4" : "sticky top-4"
+    )}>
       <div className="flex h-14 items-center justify-between gap-4 rounded-2xl border border-border bg-surface/80 px-6 backdrop-blur-md shadow-sm">
         <Link href="/" className="flex items-center gap-2 text-base font-medium tracking-tight text-foreground transition-opacity hover:opacity-80">
           <span className="text-brand-500">◈</span>

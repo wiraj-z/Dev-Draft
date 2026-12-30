@@ -1,6 +1,5 @@
 import Link from "next/link";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { Markdown } from "./markdown/Markdown";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatDate } from "@/lib/utils/dates";
 import type { Post } from "@/types/blog";
@@ -35,10 +34,8 @@ export function BlogCard({ post }: BlogCardProps) {
         </Link>
       </h3>
 
-      <div className="mt-3 flex-1 text-sm leading-relaxed text-muted prose prose-invert prose-sm prose-p:my-0 prose-headings:my-0 prose-a:text-muted prose-strong:text-muted prose-pre:hidden overflow-hidden line-clamp-3">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-          {post.content}
-        </ReactMarkdown>
+      <div className="mt-3 flex-1">
+        <Markdown content={post.content} excerpt />
       </div>
 
       <div className="mt-6 flex items-center">

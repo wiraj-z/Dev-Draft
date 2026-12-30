@@ -81,7 +81,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   return (
     <PageContainer className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start justify-between max-w-7xl">
-      <div className="flex-1 w-full min-w-0 max-w-4xl">
+      <div className="contents lg:block lg:flex-1 lg:w-full lg:min-w-0 lg:max-w-4xl">
         <PostContent post={post} />
       </div>
       <BlogSidebar currentPost={post} />
