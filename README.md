@@ -1,63 +1,67 @@
-# DevDraft
+<h1 align="center">◈ DevDraft</h1>
 
-[![Backend tests](https://github.com/wiraj-z/Dev-Draft/actions/workflows/ci.yml/badge.svg)](https://github.com/wiraj-z/Dev-Draft/actions/workflows/ci.yml)
-[![Build and deploy](https://github.com/wiraj-z/Dev-Draft/actions/workflows/deploy.yml/badge.svg)](https://github.com/wiraj-z/Dev-Draft/actions/workflows/deploy.yml)
+<p align="center">
+  Write technical articles in Markdown, preview code and equations, and publish to a public blog.
+</p>
 
-DevDraft is a blogging app for technical articles. Authors write in Markdown, preview code and equations, and publish from a single workspace. Readers can browse by author and resume an article at the last section they read.
+<p align="center">
+  <a href="https://github.com/wiraj-z/Dev-Draft/actions/workflows/ci.yml"><img src="https://github.com/wiraj-z/Dev-Draft/actions/workflows/ci.yml/badge.svg" alt="Backend tests"></a>
+  <a href="https://github.com/wiraj-z/Dev-Draft/actions/workflows/frontend.yml"><img src="https://github.com/wiraj-z/Dev-Draft/actions/workflows/frontend.yml/badge.svg" alt="Frontend checks"></a>
+  <a href="https://github.com/wiraj-z/Dev-Draft/actions/workflows/deploy.yml"><img src="https://github.com/wiraj-z/Dev-Draft/actions/workflows/deploy.yml/badge.svg" alt="Build and deploy"></a>
+</p>
 
-DevDraft pairs a Next.js frontend with a FastAPI backend. A [GitHub Actions pipeline](#cicd-and-deployment) builds and signs the backend image, then deploys it to a Linux server over SSH.
+<p align="center">
+  <strong><a href="https://dev-draft.vercel.app/">Live demo</a></strong> ·
+  <a href="#technology-stack">Stack</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#getting-started">Quick start</a> ·
+  <a href="#cicd-and-deployment">CI/CD</a>
+</p>
 
 ## Features
 
-### Writing and publishing
+- **Write and preview** Markdown side by side. Import a file, insert a template or check for broken section links and unclosed code fences.
+- **Manage drafts and posts** from one dashboard. Edit published articles, export Markdown or back up drafts as JSON.
+- **Find articles** by title, author or content. Search and reading-time filters apply to the current page.
+- **Resume reading** at the last active heading in up to eight recent articles. Adjust the theme, text size and reading width.
 
-- Start a draft or import a Markdown file. Switch between writing, split view and preview in the CodeMirror editor.
-- Check for missing section links, skipped heading levels, unclosed code fences and missing image descriptions.
-- Manage drafts and published articles from one dashboard. Export individual Markdown files or back up all drafts as JSON. Restoring a backup creates new copies.
-- Update your profile, change your password or request a password reset by email.
+## Technology stack
 
-### Reading and discovery
+| Area | Supporting tools |
+| --- | --- |
+| ![Web · Next.js 16](https://img.shields.io/badge/Web-Next.js_16-4f46e5) | React 19, TypeScript and Tailwind CSS for the [web app](frontend/src/app/) |
+| ![Editor · CodeMirror](https://img.shields.io/badge/Editor-CodeMirror-4f46e5) | React Markdown, Highlight.js and KaTeX for [rendering articles](frontend/src/components/blog/markdown/Markdown.tsx) |
+| ![API · FastAPI](https://img.shields.io/badge/API-FastAPI-4f46e5) | Python 3.14, Pydantic validation and JWT authentication for [posts and accounts](backend/routers/) |
+| ![Data · PostgreSQL 16](https://img.shields.io/badge/Data-PostgreSQL_16-4f46e5) | [SQLAlchemy](backend/src/models.py) with asyncpg, Alembic migrations and Redis 7 for rate limiting |
+| ![CI/CD · GitHub Actions](https://img.shields.io/badge/CI%2FCD-GitHub_Actions-4f46e5) | Docker Buildx, Cosign and Docker Compose for signed container deployments |
 
-- Search the articles on the current page by title, author or content. Filter by reading time and sort by date or length.
-- Jump between headings using the table of contents. The browser remembers the last active heading for up to eight recent articles.
-- Adjust the theme, text size and reading width. Open an author's page to see their other posts.
-
-## Application architecture
+## Architecture
 
 ```mermaid
 flowchart TD
-    Browser["Browser"] -->|Page requests| Web["Next.js"]
-    Browser -->|Autosave| Local["Local drafts and preferences"]
-    Web -->|Public articles| API
+    Browser[Browser] -->|Pages| Web[Next.js]
+    Browser -->|Autosave| Local[(Local drafts)]
+    Web -->|Fetch articles| API
     Browser -->|Sign in and publish| API
-    subgraph Server["Linux server with Docker Compose"]
-        API["FastAPI"] -->|Accounts and posts| DB[("PostgreSQL 16")]
-        API -->|Rate limits| Redis[("Redis 7")]
+    subgraph Server["Docker Compose on Linux"]
+        API[FastAPI] -->|Accounts and posts| DB[(PostgreSQL)]
+        API -->|Rate limits| Redis[(Redis)]
     end
-    API -->|Profile pictures| Images["Cloudinary"]
-    API -->|Password reset links| Mail["SMTP"]
+    API -->|Profile pictures| Cloudinary[Cloudinary]
+    API -->|Password resets| Mail[SMTP]
 ```
 
-| Component | Implementation |
-| --- | --- |
-| [Web application](frontend/src/app/) | Next.js 16 App Router, React 19, TypeScript and Tailwind CSS. Server components fetch public articles. Client components handle editing and account actions. |
-| [Markdown renderer](frontend/src/components/blog/markdown/Markdown.tsx) | The editor preview and article page share the same renderer for tables, syntax highlighting and KaTeX equations. |
-| [REST API](backend/routers/) | FastAPI validates requests with Pydantic, authenticates users with JWTs and checks ownership before edits or deletions. SlowAPI limits login attempts and post changes using Redis. |
-| [Data model](backend/src/models.py) | Async SQLAlchemy maps users, posts and password reset tokens to PostgreSQL. [Alembic](backend/alembic/versions/) tracks schema changes. |
+**Drafts stay in the browser.** The [editor](frontend/src/components/blog/editor/useDraft.ts) saves drafts per account and pauses saving and publishing if another tab changes the same draft. Drafts do not sync across devices. Restoring a backup creates separate copies.
 
-### From draft to published article
+**Published articles are public.** FastAPI records the signed-in user as the author and checks ownership on every edit or deletion. The preview and public page use the same Markdown renderer.
 
-The [editor](frontend/src/components/blog/editor/useDraft.ts) saves drafts in browser storage for the signed-in account. If another tab changes the same draft, the older tab pauses saving and publishing. Drafts do not sync across devices.
+## Getting started
 
-When you select **Publish**, the [API client](frontend/src/lib/api/posts.ts) sends the title and Markdown body to FastAPI. The server assigns the authenticated user as the author and returns the saved post. The editor then opens the article at `/blog/{id}`. Readers can open it without an account.
+Use Python 3.14, uv, Node.js 24, npm and Docker with Compose. Start both terminals in the repository root.
 
-## Run locally
+### 1. Configure the API
 
-Use Python 3.14, uv, Node.js 24, npm and Docker with Compose. Start each terminal in the repository root.
-
-### API and data services
-
-Create `backend/.env` with the following local settings. Replace `DB_PASSWORD` with the `POSTGRES_PASSWORD` value from [docker-compose.yml](backend/docker-compose.yml). Replace `GENERATED_VALUE` with the output of `python3 -c "import secrets; print(secrets.token_hex(32))"`.
+Create `backend/.env` with the settings below. Replace `DB_PASSWORD` with the value of `POSTGRES_PASSWORD` from the [development Compose file](backend/docker-compose.yml). Replace `GENERATED_VALUE` with the output of `python3 -c "import secrets; print(secrets.token_hex(32))"`.
 
 ```dotenv
 DATABASE_URL=postgresql+asyncpg://postgres:DB_PASSWORD@localhost:5432/blog_db
@@ -70,9 +74,16 @@ CLOUDINARY_API_KEY=unused
 CLOUDINARY_API_SECRET=unused
 ```
 
-The [settings loader](backend/src/config.py) requires all three Cloudinary fields at startup. Supply real values for profile uploads. For password reset emails, configure `MAIL_SERVER`, `MAIL_PORT`, `MAIL_FROM` and, if needed, `MAIL_USERNAME` and `MAIL_PASSWORD`.
+<details>
+<summary>Profile uploads and password reset emails</summary>
 
-Run PostgreSQL and Redis in Docker and the API on the host.
+The [settings loader](backend/src/config.py) requires all three Cloudinary fields. Keep `unused` for local writing and reading. Supply Cloudinary credentials to upload profile pictures.
+
+For password resets, set `MAIL_SERVER`, `MAIL_PORT`, `MAIL_FROM` and, if required, `MAIL_USERNAME` and `MAIL_PASSWORD`. Reset links use `FRONTEND_URL`.
+
+</details>
+
+### 2. Start the database, Redis and API
 
 ```bash
 cd backend
@@ -84,9 +95,25 @@ uv run uvicorn main:app --reload --port 8000
 
 Check [database connectivity](http://localhost:8000/health) or open the [interactive API docs](http://localhost:8000/docs).
 
-### Frontend
+<details>
+<summary>API routes and authentication</summary>
 
-In a second terminal, copy the [environment template](frontend/.env.example) and start Next.js.
+Send the JWT returned by the token endpoint as a bearer token for authenticated requests.
+
+| Request | Access |
+| --- | --- |
+| `GET /api/posts?skip=0&limit=10` | Public, newest first |
+| `GET /api/users/{id}/posts` | Public, filtered by author |
+| `POST /api/users/token` | Send the account email as `username` and the password as `password` in a form |
+| `GET /api/users/me` | Bearer token |
+| `POST /api/posts` | Bearer token and a JSON body with `title` and `content` |
+| `PATCH` or `DELETE` on `/api/posts/{id}` | Author only |
+
+</details>
+
+### 3. Start the frontend
+
+In the second terminal, copy the [environment template](frontend/.env.example). It sets `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` for local development.
 
 ```bash
 cd frontend
@@ -95,51 +122,55 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [DevDraft](http://localhost:3000). The template sets `NEXT_PUBLIC_API_URL` to the API origin and `NEXT_PUBLIC_SITE_URL` to the site origin. Both values are public.
-
-Try the publishing flow by [creating an account](http://localhost:3000/register), opening the [dashboard](http://localhost:3000/dashboard) and selecting **New article**. Add a title and body, publish, then open the article URL in a private window.
-
-## API overview
-
-| Request | Purpose | Access |
-| --- | --- | --- |
-| `GET /api/posts?skip=0&limit=10` | Fetch the ten newest posts with pagination metadata | Public |
-| `GET /api/users/{id}/posts` | List articles by author | Public |
-| `POST /api/users/token` | Exchange form fields `username` (email) and `password` for a JWT | Public |
-| `GET /api/users/me` | Read the signed-in user's profile | Bearer token |
-| `POST /api/posts` | Publish an article with `title` and `content` | Bearer token |
-| `PATCH` or `DELETE /api/posts/{id}` | Edit or remove an article | Author only |
+Open [DevDraft](http://localhost:3000), create an account and select **Dashboard → New article**. Publish a short post and open its URL in a private window to see the reader view.
 
 ## CI/CD and deployment
 
-1. [Backend CI](.github/workflows/ci.yml) runs pytest on pushes and pull requests to `main`. When the workflow finishes on `main`, the [deployment workflow](.github/workflows/deploy.yml) checks for changes under `backend/`.
-2. For backend changes, Docker Buildx builds the [production image](backend/Dockerfile.prod) for `linux/amd64` and `linux/arm64`. GitHub Actions pushes it to GitHub Container Registry and signs its digest with Cosign using GitHub's OIDC identity.
-3. The deploy job copies the [Compose file](backend/docker-compose.prod.yml) and environment settings to `~/blog` over SSH. The Linux VM verifies the signing workflow identity and issuer with Cosign, then pulls the image by digest.
-4. Docker Compose waits for PostgreSQL and Redis health checks. The API container runs migrations before starting two Gunicorn workers with Uvicorn on port 8000.
+[Backend CI](.github/workflows/ci.yml) runs pytest on pushes and pull requests to `main`. [Frontend checks](.github/workflows/frontend.yml) run independently for frontend changes.
 
-PostgreSQL and Redis use named volumes and an internal Docker network.
+1. The [deployment workflow](.github/workflows/deploy.yml) checks for changes in `backend/` only after backend CI passes on a push to `main`. The change check, build and deployment all use the tested commit.
+2. For backend changes, Buildx builds the [image](backend/Dockerfile.prod) for `linux/amd64` and `linux/arm64`. GitHub Actions pushes it to GitHub Container Registry and signs its digest with Cosign.
+3. The workflow connects over SSH. The server verifies the signature and pulls the image by digest.
+4. [Docker Compose](backend/docker-compose.prod.yml) waits for PostgreSQL and Redis health checks. The API runs migrations before starting two Gunicorn workers with Uvicorn.
 
-The current deployment uses Vercel for the frontend and an Oracle Cloud VM for the backend. Nginx and the domain are configured outside this repository.
+The frontend runs on Vercel and the backend on an Oracle Cloud VM. Nginx and the domain are configured outside this repository.
 
 <details>
-<summary>Deployment configuration and limitations</summary>
+<summary>Server setup and deployment configuration</summary>
 
-Install Docker with Compose and Cosign on the VM. Set `SERVER_IP`, `VPS_USER`, `VPS_SSH_KEY`, `GHCR_PULL_TOKEN` and the service secrets listed in the workflow's **Render .env from secrets** step in the GitHub `production` environment. Use the Compose hostnames `db` and `redis` in production connection URLs.
+Use a Linux host with Docker Compose and Cosign. Configure the GitHub `production` environment with `SERVER_IP`, `VPS_USER`, `VPS_SSH_KEY`, `GHCR_PULL_TOKEN` and the service secrets in the workflow's **Render .env from secrets** step.
 
-The workflow checks for test completion only, so deployment can proceed after failed tests. The build checks out the default branch, which may have advanced since the test run.
+The workflow copies the environment and Compose files to `~/blog`. Cosign checks the signing workflow identity and GitHub's OIDC issuer. PostgreSQL and Redis use named volumes and an internal network. Use `db` and `redis` as hostnames in production connection URLs.
 
 </details>
 
-## Tests and checks
+## Testing
 
-| Directory | Command | Coverage |
-| --- | --- | --- |
-| `backend/` | `uv run pytest tests/ -v --tb=short` | Account flows, authorization and post operations |
-| `frontend/` | `npm run lint && npm run typecheck && npm test` | ESLint, TypeScript and unit tests |
-| `frontend/` | `npm run build && npm run check:bundle` | Production build and compressed JavaScript and CSS size limits |
-| `frontend/` | `npx playwright install chromium firefox webkit` then `npm run test:browser` | Browser tests with a local API fixture |
+Run these commands from the repository root after local setup.
 
-The [pytest fixtures](backend/tests/conftest.py) use in-memory SQLite and disable rate limiting, even though CI starts PostgreSQL. The [frontend workflow](.github/workflows/frontend.yml) runs independently of backend deployment. See the [frontend guide](frontend/README.md) for browser test ports and single-engine runs.
+```bash
+(cd backend && uv run pytest tests/ -v --tb=short)
+cd frontend
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run check:bundle
+```
+
+The [API tests](backend/tests/conftest.py) use in-memory SQLite and disable rate limiting, even though CI starts PostgreSQL.
+
+<details>
+<summary>Browser tests with Playwright</summary>
+
+Run from `frontend/`. The suite starts a temporary frontend and an API fixture on ports 38742 and 38741. Both ports must be free.
+
+```bash
+npx playwright install chromium firefox webkit
+npm run test:browser
+```
+
+</details>
 
 ## Author and license
 
