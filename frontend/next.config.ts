@@ -1,8 +1,10 @@
 import type { NextConfig } from "next";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const devHost = process.env.DEV_ALLOWED_HOST?.trim();
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: devHost ? [devHost] : [],
   images: {
     remotePatterns: [
       {
