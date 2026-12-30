@@ -87,18 +87,13 @@ const components: Components = {
   },
 };
 
-export function Markdown({ content, excerpt = false }: { content: string; excerpt?: boolean }) {
+export function Markdown({ content }: { content: string }) {
   return (
-    <div
-      className={
-        excerpt ? "line-clamp-3 text-sm leading-relaxed text-muted wrap-anywhere" : "markdown"
-      }
-    >
+    <div className="markdown">
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
-        rehypePlugins={excerpt ? undefined : rehypePlugins}
-        components={excerpt ? undefined : components}
-        disallowedElements={excerpt ? ["pre", "table", "img", "input"] : undefined}
+        rehypePlugins={rehypePlugins}
+        components={components}
         urlTransform={safeUrl}
       >
         {content}

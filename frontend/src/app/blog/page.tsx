@@ -1,5 +1,7 @@
-import { BlogList } from "@/components/blog/BlogList";
-import { BlogSidebar } from "@/components/blog/BlogSidebar";
+import Link from "next/link";
+import { Discovery } from "@/components/blog/Discovery";
+import { BlogCard } from "@/components/blog/BlogCard";
+import { readingStats } from "@/lib/utils/reading";
 import { Pagination } from "@/components/blog/Pagination";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -31,10 +33,7 @@ async function loadBlogPosts(
     const data = await getPosts({ skip, limit });
     return { data, error: null };
   } catch (error) {
-    const message =
-      error instanceof ApiError
-        ? error.message
-        : "Unable to load blog posts.";
+    const message = error instanceof ApiError ? error.message : "Unable to load blog posts.";
     return { data: null, error: message };
   }
 }
@@ -44,7 +43,13 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
   const skip = Number(params.skip ?? 0);
   const limit = Number(params.limit ?? paginationConfig.defaultPageSize);
 
-  if (Number.isNaN(skip) || skip < 0 || Number.isNaN(limit) || limit < 1) {
+  if (
+    !Number.isSafeInteger(skip) ||
+    skip < 0 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > paginationConfig.maxPageSize
+  ) {
     return (
       <PageContainer>
         <ErrorState message="Invalid pagination parameters." />
@@ -57,37 +62,50 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
   if (error || !data) {
     return (
       <PageContainer>
-        <ErrorState message={error ?? "Unable to load blog posts."} />
+        <ErrorState retry message={error ?? "Unable to load blog posts."} />
       </PageContainer>
     );
   }
 
   return (
-    <PageContainer className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start justify-between max-w-7xl">
-      <div className="flex-1 w-full min-w-0 max-w-4xl">
-        <header className="mb-10">
-          <h1 className="text-4xl font-bold tracking-tight text-foreground">Blog</h1>
-          <p className="mt-2 text-muted">Explore all published articles.</p>
-        </header>
-
-        {data.posts.length > 0 ? (
-          <>
-            <BlogList posts={data.posts} />
-            <Pagination
-              skip={data.skip}
-              limit={data.limit}
-              total={data.total}
-              hasMore={data.has_more}
-            />
-          </>
-        ) : (
-          <EmptyState
-            title="No posts found"
-            description="There are no published posts yet."
+    <PageContainer>
+      <header className="mb-8">
+        <h1 className="text-4xl font-bold tracking-tight">Blog</h1>
+        <p className="mt-2 text-muted">Explore published articles from the DevDraft community.</p>
+      </header>
+      {data.posts.length ? (
+        <>
+          <Discovery
+            key={data.skip + "-" + data.limit}
+            total={data.total}
+            items={data.posts.map((post) => ({
+              id: post.id,
+              title: post.title,
+              content: post.content,
+              author: post.author.username,
+              date: post.date_posted,
+              minutes: readingStats(post.content).minutes,
+              card: <BlogCard post={post} />,
+            }))}
           />
-        )}
-      </div>
-      <BlogSidebar />
+          <Pagination
+            skip={data.skip}
+            limit={data.limit}
+            total={data.total}
+            hasMore={data.has_more}
+          />
+        </>
+      ) : (
+        <EmptyState
+          title="No articles here"
+          description={skip ? "This page has no results." : "Be the first to publish on DevDraft."}
+          action={
+            <Link className="text-brand-200" href={skip ? "/blog" : "/post-create/create"}>
+              {skip ? "Back to the first page" : "Write an article"}
+            </Link>
+          }
+        />
+      )}
     </PageContainer>
   );
 }

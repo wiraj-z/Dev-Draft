@@ -22,6 +22,8 @@
     "@tiptap/starter-kit": "^3.30.5",
     "katex": "^0.19.5",
     "lucide-react": "^1.97.0",
+    "mdast-util-from-markdown": "^2.0.3",
+    "mdast-util-to-string": "^4.0.0",
     "next": "16.3.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
