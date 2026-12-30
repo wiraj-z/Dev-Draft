@@ -168,6 +168,15 @@ test("guest navigation and account controls follow the signed-in state", async (
   await signIn(page);
   await page.goto("/");
   await page.getByLabel("Account menu").click();
+  const menu = page.getByRole("navigation", { name: "Quick links" });
+  await expect(menu.getByRole("link", { name: "Write an article" })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Draft", exact: true })).toHaveAttribute(
+    "href",
+    "/dashboard?view=drafts",
+  );
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Write an article" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("link", { name: "Join community" })).toBeVisible();
   await page.getByRole("link", { name: "Log in", exact: true }).click();
@@ -365,3 +374,19 @@ test("article layout clears the navigation, keeps code in bounds and copies sour
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem("copied"))).toBe("const x = 1;\n");
 });
+
+for (const path of ["/login", "/register"]) {
+  test("password visibility on " + path, async ({ page }) => {
+    await page.goto(path);
+    const password = page.getByLabel("Password", { exact: true });
+    await expect(password).toHaveAttribute("type", "password");
+    await password.fill("sample passphrase");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(password).toHaveValue("sample passphrase");
+    await page.getByRole("button", { name: "Hide password" }).press("Space");
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(password).toHaveValue("sample passphrase");
+    await expect(page.locator("form [aria-invalid=true]")).toHaveCount(0);
+  });
+}

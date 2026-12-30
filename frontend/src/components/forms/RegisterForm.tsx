@@ -61,6 +61,7 @@ export function RegisterForm() {
         label="Password"
         name="password"
         type="password"
+        passwordToggle
         autoComplete="new-password"
         required
         minLength={2}

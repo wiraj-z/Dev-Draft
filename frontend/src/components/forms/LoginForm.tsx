@@ -50,6 +50,7 @@ export function LoginForm() {
         label="Password"
         name="password"
         type="password"
+        passwordToggle
         autoComplete="current-password"
         required
         value={password}
