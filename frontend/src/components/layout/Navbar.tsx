@@ -8,6 +8,7 @@ import { authNavItems, mainNavItems } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { useAuth } from "@/providers/AuthProvider";
 import { Avatar } from "@/components/ui/Avatar";
+import { CommandPalette } from "./CommandPalette";
 import { cn } from "@/lib/utils/cn";
 
 export function Navbar() {
@@ -43,15 +44,18 @@ export function Navbar() {
   const account = isAuthenticated && user;
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const links = mainNavItems.filter((item) => !item.requiresAuth || account);
+  const write = { href: "/post-create/create", label: "Write an article" };
+  const drafts = { href: "/dashboard?view=drafts", label: "Drafts" };
   const menu = account
     ? [
         { href: "/dashboard", label: "Dashboard" },
-        { href: "/post-create/create", label: "Write an article" },
-        { href: "/dashboard?view=drafts", label: "Local drafts" },
+        write,
+        drafts,
         { href: `/users/${account.id}/posts`, label: "My articles" },
         { href: "/account", label: "Account settings" },
       ]
     : [];
+  const dropdown = menu.filter((item) => item.href !== write.href);
   const row =
     "block w-full rounded-lg px-3 py-2.5 text-left text-sm text-muted hover:bg-surface-hover hover:text-foreground aria-[current]:text-brand-200";
 
@@ -81,6 +85,11 @@ export function Navbar() {
             </Link>
           ))}
         </nav>
+        <CommandPalette
+          key={pathname + user?.id}
+          items={[...links, ...(account ? menu : authNavItems)]}
+          userId={user?.id}
+        />
         {isLoading ? (
           <span
             role="status"
@@ -90,8 +99,8 @@ export function Navbar() {
           </span>
         ) : account ? (
           <Link
-            href="/post-create/create"
-            aria-label="Write an article"
+            href={write.href}
+            aria-label={write.label}
             className="flex items-center gap-2 p-2 text-sm font-medium text-muted hover:text-foreground"
           >
             <SquarePen size={17} />
@@ -141,7 +150,7 @@ export function Navbar() {
                   {account.username}
                 </p>
               )}
-              {[...links, ...menu].map(({ href, label }) => (
+              {[...links, ...dropdown].map(({ href, label }) => (
                 <Link
                   key={href}
                   href={href}
@@ -149,7 +158,7 @@ export function Navbar() {
                   aria-current={active(href) ? "page" : undefined}
                   className={cn(row, links.some((item) => item.href === href) && "md:hidden")}
                 >
-                  {label}
+                  {href === drafts.href ? "Draft" : label}
                 </Link>
               ))}
               {account && (

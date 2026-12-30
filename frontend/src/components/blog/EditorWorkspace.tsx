@@ -11,13 +11,13 @@ import type { PostCreateData } from "@/types/blog";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { getErrorMessage } from "@/lib/utils/errors";
+import { getErrorMessage, ApiError } from "@/lib/utils/errors";
 import { readingStats } from "@/lib/utils/reading";
 import dynamic from "next/dynamic";
 import { PostSidebar } from "./editor/PostSidebar";
-import { draftKey } from "./editor/drafts";
+import { draftKey, saveCopy, storageError } from "./editor/drafts";
 import { useDraft } from "./editor/useDraft";
-import { exportMarkdown, readMarkdown } from "./editor/files";
+import { exportMarkdown, readMarkdown, frontMatter } from "./editor/files";
 
 const MarkdownEditor = dynamic(
   () => import("./editor/MarkdownEditor").then((module) => module.MarkdownEditor),
@@ -125,6 +125,7 @@ function Studio({
       setError("The title must be 100 characters or fewer.");
       return;
     }
+    if (!draft.preparePublish()) return;
     setSaving(true);
     setError("");
     const data = { title: title.trim(), content };
@@ -134,7 +135,11 @@ function Studio({
       draft.complete();
       router.replace(`/blog/${post.id}`);
     } catch (err) {
-      setError(getErrorMessage(err, "Unable to publish post."));
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? "Your session expired. Export your work or check the save status before signing in again."
+          : getErrorMessage(err, "Unable to publish post."),
+      );
       setSaving(false);
     }
   }
@@ -145,14 +150,19 @@ function Studio({
     setImporting(true);
     try {
       const markdown = await readMarkdown(file);
+      if (content && !window.confirm("Replace the current article body with this file?")) return;
+      const metadata = frontMatter(markdown);
       if (
-        content &&
-        !window.confirm(
-          "Replace the current article body with this file? The title will stay the same.",
+        metadata &&
+        window.confirm(
+          "Use “" +
+            metadata.title +
+            "” as the title and remove the front matter? Cancel to keep the complete file as Markdown.",
         )
-      )
-        return;
-      setContent(markdown);
+      ) {
+        setTitle(metadata.title);
+        setContent(metadata.body);
+      } else setContent(markdown);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to read that Markdown file."));
     } finally {
@@ -160,10 +170,10 @@ function Studio({
     }
   }
 
-  if (draft.pending) {
+  if (draft.pending && !draft.conflict) {
     return (
       <section className="m-auto max-w-md space-y-4 rounded-xl border border-border bg-surface p-6">
-        <h1 className="text-xl font-semibold">Resume your local draft?</h1>
+        <h1 className="text-xl font-semibold">Resume your draft?</h1>
         <p className="wrap-anywhere text-muted">
           This browser has unpublished changes for “{baseline.title}”. Restoring them only changes
           the editor. The live article stays as it is until you update it.
@@ -171,7 +181,7 @@ function Studio({
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => draft.recover(true)}>Restore draft</Button>
           <Button variant="secondary" onClick={() => draft.recover(false)}>
-            Discard local draft
+            Discard draft
           </Button>
         </div>
         <Link className="block text-sm text-muted" href={`/blog/${postId}`}>
@@ -290,7 +300,7 @@ function Studio({
           <Button
             size="sm"
             className="ml-1 max-sm:px-2 sm:ml-3"
-            disabled={importing}
+            disabled={importing || draft.conflict}
             isLoading={saving}
             onClick={publish}
           >
@@ -315,6 +325,32 @@ function Studio({
           <PostSidebar userId={userId} postId={postId} close={closeSidebar} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col" inert={busy || drawer}>
+          {draft.conflict && (
+            <Alert className="m-3">
+              This draft changed in another tab. Saving and publishing are paused.
+              <div className="mt-2 flex flex-wrap gap-2">
+                {!draft.pending && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      try {
+                        const path = saveCopy(userId, { title, content });
+                        draft.leaveCopy();
+                        router.replace(path);
+                      } catch (err) {
+                        setError(storageError(err));
+                      }
+                    }}
+                  >
+                    Keep mine as a new draft
+                  </Button>
+                )}
+                <Button size="sm" variant="secondary" onClick={() => location.reload()}>
+                  Reload latest
+                </Button>
+              </div>
+            </Alert>
+          )}
           {error && (
             <Alert variant="error" className="m-3">
               {error}
@@ -331,7 +367,7 @@ function Studio({
             />
           </div>
           <MarkdownEditor content={content} onChange={setContent} />
-          {(!focus || draft.status === "Local save failed") && (
+          {(!focus || draft.status.includes("Export")) && (
             <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-surface/30 px-4 py-2 text-xs text-muted sm:px-6">
               <span role="status" className="flex items-center gap-1.5">
                 {draft.dirty && <span className="text-brand-200">Unpublished ·</span>}

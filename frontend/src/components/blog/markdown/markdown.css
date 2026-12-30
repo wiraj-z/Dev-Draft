@@ -161,7 +161,7 @@
   color: var(--brand-100);
 }
 .markdown :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-built_in) {
-  color: color-mix(in srgb, var(--brand-500) 45%, white);
+  color: color-mix(in srgb, var(--brand-500) 45%, var(--foreground));
 }
 .markdown :is(.hljs-title, .hljs-name) {
   color: var(--foreground);

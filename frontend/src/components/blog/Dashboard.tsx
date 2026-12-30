@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { exportMarkdown } from "./editor/files";
-import { listDrafts, newDraftPath } from "./editor/drafts";
+import { DraftBackup } from "./editor/DraftBackup";
+import { listDrafts, newDraftPath, readDraft, writeDraft } from "./editor/drafts";
 import type { Post } from "@/types/blog";
 
 export function Dashboard({ draftsOnly }: { draftsOnly: boolean }) {
@@ -57,7 +58,7 @@ function Workspace({
   const [local, setLocal] = useState(() => listDrafts(userId));
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState("Newest");
-  const [view, setView] = useState(draftsOnly ? "Local drafts" : "All");
+  const [view, setView] = useState(draftsOnly ? "Drafts" : "All");
   const [removing, setRemoving] = useState<Entry>();
   const [busy, setBusy] = useState(false);
 
@@ -129,10 +130,25 @@ function Workspace({
         await deletePost(post.id, token);
         setPosts((list) => list?.filter((p) => p.id !== post.id));
       } else {
-        localStorage.removeItem(removing.key);
+        const { draft, snapshot } = readDraft(removing.key);
+        if (
+          !draft ||
+          !snapshot ||
+          draft.savedAt !== removing.date ||
+          draft.title !== removing.title ||
+          draft.content !== removing.content ||
+          writeDraft(removing.key, snapshot, null).conflict
+        ) {
+          setLocal(listDrafts(userId));
+          notify({
+            message: "This draft changed. Check the latest copy before deleting it.",
+            error: true,
+          });
+          return;
+        }
         setLocal(listDrafts(userId));
       }
-      notify({ message: post ? "Article deleted." : "Local draft deleted." });
+      notify({ message: post ? "Article deleted." : "Draft deleted." });
     } catch {
       notify({ message: "Couldn’t delete this item. Try again.", error: true });
     } finally {
@@ -141,7 +157,7 @@ function Workspace({
     }
   }
 
-  const loading = !posts && !failed && view !== "Local drafts";
+  const loading = !posts && !failed && view !== "Drafts";
   return (
     <div className="mx-auto max-w-4xl space-y-7">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -154,7 +170,7 @@ function Workspace({
       <dl className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface/50 py-5">
         {[
           ["Published", posts?.length],
-          ["Local drafts", local.drafts.length],
+          ["Drafts", local.drafts.length],
           ["Published words", publishedWords?.toLocaleString()],
         ].map(([label, value]) => (
           <div key={label} className="min-w-0 px-2.5 sm:px-6">
@@ -167,7 +183,7 @@ function Workspace({
       </dl>
       <div>
         <div className="flex gap-5 border-b border-border text-sm font-medium">
-          {["All", "Published", "Local drafts"].map((option) => (
+          {["All", "Published", "Drafts"].map((option) => (
             <button
               key={option}
               aria-pressed={view === option}
@@ -179,6 +195,13 @@ function Workspace({
           ))}
         </div>
         <p className="mt-3 text-sm text-muted">Drafts are saved only in this browser.</p>
+        {view === "Drafts" && (
+          <DraftBackup
+            userId={userId}
+            count={local.drafts.length}
+            refresh={() => setLocal(listDrafts(userId))}
+          />
+        )}
         <div className="my-5 flex gap-3 text-sm">
           <input
             aria-label="Search your articles"
@@ -201,7 +224,7 @@ function Workspace({
         </div>
         {local.failed && (
           <Alert variant="error">
-            Some local drafts couldn’t be read. Check your browser storage settings.
+            Some drafts couldn’t be read. Check your browser storage settings.
           </Alert>
         )}
         {failed && (
@@ -249,7 +272,7 @@ function Workspace({
                     </h2>
                     <p className="mt-1 text-sm text-muted">
                       <span className={item.published ? "" : "text-brand-200"}>
-                        {item.published ? "Published" : item.editing ? "Local edit" : "Local draft"}
+                        {item.published ? "Published" : item.editing ? "Edit" : "Draft"}
                       </span>
                       {item.date && " · " + formatDate(item.date)} · {item.minutes} min read
                     </p>
@@ -312,7 +335,7 @@ function Workspace({
       </div>
       <ConfirmDialog
         isOpen={!!removing}
-        title={removing?.published ? "Delete published article?" : "Delete local draft?"}
+        title={removing?.published ? "Delete published article?" : "Delete draft?"}
         message={`“${removing?.title.trim() || "Untitled draft"}” will be permanently removed ${removing?.published ? "from the blog" : "from this browser"}.`}
         confirmLabel="Delete"
         isLoading={busy}

@@ -18,7 +18,7 @@ import { undo, redo, isolateHistory } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
 import { format, type Format } from "./format";
 
-const tools = [
+export const tools = [
   { action: "bold", label: "Bold", icon: Bold, key: "Mod-b" },
   { action: "italic", label: "Italic", icon: Italic, key: "Mod-i" },
   { action: "strike", label: "Strikethrough", icon: Strikethrough, key: "Mod-Shift-x" },
@@ -35,10 +35,14 @@ const tools = [
   { action: "redo", label: "Redo", icon: Redo2, key: "Mod-Shift-z" },
 ] as const;
 
-function apply(view: EditorView, action: Format | "undo" | "redo") {
+function apply(view: EditorView, action: Format | "undo" | "redo", language?: string) {
   if (action === "undo") undo(view);
   else if (action === "redo") redo(view);
-  else view.dispatch({ ...format(view.state, action), annotations: isolateHistory.of("full") });
+  else
+    view.dispatch({
+      ...format(view.state, action, language),
+      annotations: isolateHistory.of("full"),
+    });
   view.focus();
   return true;
 }
@@ -78,8 +82,43 @@ export function Toolbar({ view }: { view: React.RefObject<EditorView | null> }) 
         return (
           <div
             key={tool.action}
-            className={"divider" in tool ? "ml-1 border-l border-border pl-1" : ""}
+            className={"divider" in tool ? "ml-1 border-l border-border pl-1" : "flex"}
           >
+            {tool.action === "fence" && (
+              <select
+                className="h-8 w-12 rounded-md bg-background text-xs"
+                aria-label="Insert code by language"
+                value=""
+                onChange={(e) => {
+                  if (view.current) apply(view.current, "fence", e.target.value);
+                }}
+              >
+                <option value="" disabled>
+                  Lang
+                </option>
+                {[
+                  "js",
+                  "ts",
+                  "python",
+                  "bash",
+                  "html",
+                  "css",
+                  "java",
+                  "cpp",
+                  "csharp",
+                  "go",
+                  "rust",
+                  "sql",
+                  "json",
+                  "yaml",
+                  "ruby",
+                  "php",
+                  "text",
+                ].map((lang) => (
+                  <option key={lang}>{lang}</option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               aria-label={tool.label}

@@ -28,7 +28,9 @@ createServer(async (req, res) => {
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#6366f1"/></svg>',
     );
   }
-  if (pathname === "/api/users/me") return send(author);
+  if (pathname === "/api/users/1" && req.method === "GET")
+    return send({ ...author, email: "alex@example.test" });
+  if (pathname === "/api/users/me") return send({ ...author, email: "alex@example.test" });
   if (pathname === "/api/users/1/posts") return send(posts.filter((p) => p.user_id === 1));
   if (pathname === "/api/posts" && req.method === "GET") {
     const skip = Number(searchParams.get("skip") ?? 0),

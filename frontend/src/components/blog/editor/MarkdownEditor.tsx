@@ -1,13 +1,16 @@
 import { useDeferredValue, useEffect, useRef, useState, memo } from "react";
-import { EditorView, keymap, placeholder } from "@codemirror/view";
-import { EditorState, Annotation } from "@codemirror/state";
+import { EditorView, keymap, placeholder, lineNumbers } from "@codemirror/view";
+import { EditorState, Annotation, Compartment } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { markdown } from "@codemirror/lang-markdown";
 import { GFM } from "@lezer/markdown";
 import { tags } from "@lezer/highlight";
 import { GripVertical } from "lucide-react";
+import { usePreferences } from "@/providers/PreferencesProvider";
 import dynamic from "next/dynamic";
+import { commands } from "./commands";
+import { WritingTools } from "./WritingTools";
 import { shortcuts, Toolbar } from "./Toolbar";
 
 const Preview = memo(
@@ -20,13 +23,15 @@ const Preview = memo(
   }),
 );
 const external = Annotation.define<boolean>();
+const settings = new Compartment();
 const extensions = [
   history(),
+  commands,
   markdown({ extensions: GFM, completeHTMLTags: false }),
   keymap.of([...shortcuts, ...historyKeymap, ...defaultKeymap]),
-  EditorView.lineWrapping,
+  settings.of([]),
   EditorView.contentAttributes.of({ "aria-label": "Markdown body", "aria-multiline": "true" }),
-  placeholder("Start writing in Markdown…"),
+  placeholder("Start writing in Markdown or type / for commands…"),
   syntaxHighlighting(
     HighlightStyle.define([
       { tag: tags.heading, fontWeight: "700", color: "var(--foreground)" },
@@ -45,14 +50,28 @@ const extensions = [
       ".cm-scroller": {
         overflow: "auto",
         fontFamily: "var(--font-geist-mono), monospace",
-        fontSize: "1rem",
-        lineHeight: "1.85",
+      },
+      ".cm-gutters": {
+        backgroundColor: "var(--background)",
+        color: "var(--muted)",
+        borderColor: "var(--border)",
       },
       ".cm-content": {
         margin: "0 auto",
-        maxWidth: "51rem",
+
         padding: "1.75rem 1.2rem 35vh",
         caretColor: "var(--foreground)",
+      },
+      "& .cm-tooltip": {
+        background: "var(--surface)",
+        color: "var(--foreground)",
+        border: "1px solid var(--border)",
+        borderRadius: "8px",
+        padding: "4px",
+      },
+      "& .cm-tooltip-autocomplete > ul > li[aria-selected]": {
+        background: "var(--surface-hover)",
+        color: "var(--brand-200)",
       },
       ".cm-placeholder": { color: "var(--muted)" },
       ".cm-line": { overflowWrap: "anywhere" },
@@ -74,7 +93,12 @@ export function MarkdownEditor({ content, onChange }: EditorProps) {
   const preview = useRef<HTMLElement>(null);
   const previewScroll = useRef(0);
   const panels = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<Mode>("Write");
+  const { values } = usePreferences();
+  const [mode, setMode] = useState<Mode>(() =>
+    values.startMode === "Split" && !window.matchMedia("(min-width: 48rem)").matches
+      ? "Write"
+      : values.startMode,
+  );
   const [ratio, setRatio] = useState(50);
   const ending = useRef("\n");
   const source = useRef(content);
@@ -117,6 +141,36 @@ export function MarkdownEditor({ content, onChange }: EditorProps) {
 
   useEffect(() => {
     const editor = view.current!;
+    editor.dispatch({
+      effects: settings.reconfigure([
+        values.wrap === "On" ? EditorView.lineWrapping : [],
+        values.lineNumbers === "On" ? lineNumbers() : [],
+        EditorView.theme({
+          ".cm-scroller": { fontSize: values.editorSize + "px", lineHeight: values.lineHeight },
+          ".cm-content": { maxWidth: values.wrap === "On" ? "51rem" : "none" },
+        }),
+      ]),
+    });
+  }, [values, onChange]);
+
+  useEffect(() => {
+    if (mode !== "Split" || values.sync !== "On") return;
+    const source = view.current!.scrollDOM;
+    const target = preview.current!;
+    function sync() {
+      const fraction = source.scrollTop / Math.max(1, source.scrollHeight - source.clientHeight);
+      target.scrollTo({
+        top: fraction * (target.scrollHeight - target.clientHeight),
+        behavior: "instant",
+      });
+    }
+    source.addEventListener("scroll", sync);
+    sync();
+    return () => source.removeEventListener("scroll", sync);
+  }, [mode, values.sync, onChange]);
+
+  useEffect(() => {
+    const editor = view.current!;
     ending.current = content.match(/\r\n?|\n/)?.[0] ?? "\n";
     if (source.current !== content) {
       source.current = content;
@@ -147,21 +201,24 @@ export function MarkdownEditor({ content, onChange }: EditorProps) {
     <>
       <div className="flex shrink-0 flex-col-reverse border-y border-border lg:flex-row lg:items-center lg:justify-between">
         {mode !== "Preview" && <Toolbar view={view} />}
-        <div
-          role="group"
-          aria-label="Editor mode"
-          className="m-2 ml-auto flex shrink-0 rounded-lg border border-border bg-surface p-0.5 text-xs font-medium sm:mr-6"
-        >
-          {(["Write", "Split", "Preview"] as const).map((value) => (
-            <button
-              key={value}
-              aria-pressed={value === mode}
-              onClick={() => switchMode(value)}
-              className={`${value === "Split" ? "hidden md:block" : ""} rounded-md px-3 py-1.5 text-muted transition-colors hover:text-foreground aria-pressed:bg-surface-hover aria-pressed:text-foreground`}
-            >
-              {value}
-            </button>
-          ))}
+        <div className="ml-auto flex shrink-0 items-center">
+          {mode !== "Preview" && <WritingTools view={view} />}
+          <div
+            role="group"
+            aria-label="Editor mode"
+            className="m-2 ml-auto flex shrink-0 rounded-lg border border-border bg-surface p-0.5 text-xs font-medium sm:mr-6"
+          >
+            {(["Write", "Split", "Preview"] as const).map((value) => (
+              <button
+                key={value}
+                aria-pressed={value === mode}
+                onClick={() => switchMode(value)}
+                className={`${value === "Split" ? "hidden md:block" : ""} rounded-md px-3 py-1.5 text-muted transition-colors hover:text-foreground aria-pressed:bg-surface-hover aria-pressed:text-foreground`}
+              >
+                {value}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <div className="flex min-h-0 flex-1" ref={panels}>

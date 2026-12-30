@@ -76,3 +76,54 @@ test("storage failures are reported without crashing the editor or dashboard", (
   assert.deepEqual(listDrafts(1), { drafts: [], failed: true });
   assert.deepEqual(readDraft(draftKey(1)), { failed: true });
 });
+
+import {
+  draftBackup,
+  parseBackup,
+  saveCopy,
+  writeDraft,
+  storageError,
+} from "../src/components/blog/editor/drafts.ts";
+
+test("stale updates and deletes never replace the newer stored value", (t) => {
+  const data = new Map();
+  mockStorage(t, {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (k, v) => data.set(k, v),
+    removeItem: (k) => data.delete(k),
+  });
+  const key = draftKey(1);
+  const first = writeDraft(key, null, { title: "A", content: "one" });
+  const second = writeDraft(key, first.snapshot, { title: "A", content: "two" });
+  assert.ok(writeDraft(key, first.snapshot, null).conflict);
+  assert.ok(writeDraft(key, first.snapshot, { title: "B", content: "three" }).conflict);
+  assert.equal(data.get(key), second.snapshot);
+  assert.match(storageError(new DOMException("full", "QuotaExceededError")), /full/);
+});
+
+test("backups filter by account, validate every record and restore independent copies", (t) => {
+  const article = { title: "Test", content: "## hi\r\n" };
+  const data = new Map([
+    [draftKey(1, 8), JSON.stringify(article)],
+    [draftKey(10), JSON.stringify({ ...article, title: "private" })],
+  ]);
+  mockStorage(t, {
+    get length() {
+      return data.size;
+    },
+    key: (i) => [...data.keys()][i],
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (k, v) => data.set(k, v),
+  });
+  const raw = draftBackup(1);
+  assert.ok(!raw.includes("private"));
+  assert.throws(() => parseBackup(raw, 2));
+  assert.throws(() =>
+    parseBackup(JSON.stringify({ version: 1, userId: 1, drafts: [article, {}] }), 1),
+  );
+  const [copy] = parseBackup(raw, 1);
+  assert.deepEqual(copy, article);
+  assert.match(saveCopy(1, copy), /create\?draft=/);
+  assert.equal(listDrafts(1).drafts.length, 2);
+  assert.equal(data.get(draftKey(1, 8)), JSON.stringify(article));
+});

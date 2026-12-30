@@ -108,7 +108,7 @@ export const PostSidebar = memo(function PostSidebar({
         )}
       </div>
       <Link href="/dashboard" target="_blank" rel="noopener" className="border-t border-border p-4 text-sm text-muted hover:text-foreground">
-        Dashboard &amp; local drafts ↗
+        Dashboard &amp; drafts ↗
       </Link>
     </aside>
   );

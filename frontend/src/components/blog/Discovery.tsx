@@ -6,15 +6,19 @@ import { filterArticles, initialFilters, type SearchItem } from "@/lib/utils/dis
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 
+const month = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
 export function Discovery({
   items,
   total,
+  timeline = false,
 }: {
   items: (SearchItem & { card: ReactNode })[];
   total: number;
+  timeline?: boolean;
 }) {
   const [filters, setFilters] = useState(initialFilters);
-  const [grid, setGrid] = useState(true);
+  const [grid, setGrid] = useState(!timeline);
   const deferred = useDeferredValue(filters);
   const visible = useMemo(() => filterArticles(items, deferred), [items, deferred]);
   const filtering =
@@ -36,17 +40,19 @@ export function Discovery({
             className="min-w-0 flex-1 text-foreground outline-none placeholder:text-muted"
           />
         </label>
-        <select
-          aria-label="Filter by author"
-          className={select + " lg:max-w-44"}
-          value={filters.author}
-          onChange={(e) => setFilters({ ...filters, author: e.target.value })}
-        >
-          <option value="">All authors</option>
-          {authors.map((author) => (
-            <option key={author}>{author}</option>
-          ))}
-        </select>
+        {!timeline && (
+          <select
+            aria-label="Filter by author"
+            className={select + " lg:max-w-44"}
+            value={filters.author}
+            onChange={(e) => setFilters({ ...filters, author: e.target.value })}
+          >
+            <option value="">All authors</option>
+            {authors.map((author) => (
+              <option key={author}>{author}</option>
+            ))}
+          </select>
+        )}
         <select
           aria-label="Reading time"
           className={select}
@@ -99,19 +105,27 @@ export function Discovery({
         )}
       </div>
       {visible.length ? (
-        <div
-          className={
-            grid
-              ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-              : "article-list grid divide-y divide-border border-y border-border"
-          }
-        >
-          {visible.map((item) => (
-            <div key={item.id} className="min-w-0">
-              {item.card}
+        (timeline && ["newest", "oldest"].includes(filters.order)
+          ? Object.entries(Object.groupBy(visible, (item) => month.format(new Date(item.date))))
+          : [["", visible] as const]
+        ).map(([heading, entries]) => (
+          <div key={heading} className="mb-10">
+            {heading && <h2 className="mb-4 font-semibold tracking-tight">{heading}</h2>}
+            <div
+              className={
+                grid
+                  ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+                  : "article-list grid divide-y divide-border border-y border-border"
+              }
+            >
+              {entries?.map((item) => (
+                <div key={item.id} className="min-w-0">
+                  {item.card}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </div>
+        ))
       ) : (
         <EmptyState
           title="No matching articles"

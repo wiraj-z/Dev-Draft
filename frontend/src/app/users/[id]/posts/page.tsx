@@ -1,13 +1,17 @@
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BlogList } from "@/components/blog/BlogList";
+import { articleItem } from "@/components/blog/BlogCard";
+import { Discovery } from "@/components/blog/Discovery";
+import { ProfileActions } from "@/components/blog/ProfileActions";
+import { readingStats } from "@/lib/utils/reading";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { createPageMetadata } from "@/config/seo";
-import { getUser, getUserPosts } from "@/lib/api/users";
+import { getUserPosts } from "@/lib/api/posts";
+import { getUser } from "@/lib/api/users";
 import { ApiError } from "@/lib/utils/errors";
 import type { Post } from "@/types/blog";
 import type { UserPublic } from "@/types/user";
@@ -77,20 +81,25 @@ export default async function UserPostsPage({ params }: UserPostsPageProps) {
     );
   }
 
+  const words = posts.reduce((sum, post) => sum + readingStats(post.content).words, 0);
   return (
     <PageContainer>
-      <header className="mb-10 flex items-center gap-5">
+      <header className="mb-8 flex flex-wrap items-center gap-5 border-b border-border pb-8">
         <Avatar imagePath={user.image_path} username={user.username} size="lg" />
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            {user.username}&apos;s posts
+          <h1 className="wrap-anywhere text-3xl font-bold tracking-tight text-foreground">
+            {user.username}
           </h1>
-          <p className="mt-1 text-muted">{posts.length} published articles</p>
+          <p className="mt-1 text-muted">
+            {posts.length} {posts.length === 1 ? "article" : "articles"} ·{" "}
+            {words.toLocaleString("en-US")} words · {Math.ceil(words / 220)} min read
+          </p>
         </div>
+        <ProfileActions id={user.id} />
       </header>
 
       {posts.length > 0 ? (
-        <BlogList posts={posts} />
+        <Discovery timeline total={posts.length} items={posts.map(articleItem)} />
       ) : (
         <EmptyState
           title="No posts yet"

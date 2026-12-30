@@ -6,14 +6,14 @@ This document describes the Next.js frontend for the FastAPI Blog project. It is
 
 ## Project Overview
 
-The frontend is a **Next.js 16 App Router** application written in **TypeScript** and styled with **Tailwind CSS v4**. It features a modern, premium, dark-themed, developer-focused UI for:
+The frontend is a **Next.js 16 App Router** application written in **TypeScript** and styled with **Tailwind CSS v4**. The interface defaults to dark mode and supports the following workflows.
 
 - Browsing blog posts (home, listing, detail)
 - User authentication (register, login, logout, password reset)
 - Author dashboards (create, edit, delete posts)
 - Account management (profile, password, profile picture)
 
-The frontend communicates with the existing **FastAPI backend** over HTTP. The backend is the source of truth for all data, validation, and authorization.
+The frontend communicates with the existing **FastAPI backend** over HTTP. The backend is authoritative for published articles, user profiles and authorization. Drafts, preferences and reading history stay in the browser.
 
 ### Architecture
 
@@ -48,12 +48,12 @@ The frontend only uses endpoints that exist in the FastAPI backend:
 | Password | `POST /api/users/forgot-password`, `POST /api/users/reset-password`, `PATCH /api/users/me/password` |
 | Profile picture | `PATCH /api/users/{id}/picture`, `DELETE /api/users/{id}/picture` |
 
-**Not supported by the backend** (therefore not implemented in the frontend):
+**API limitations**
 
 - Categories, tags, comments
-- Search or filtering beyond pagination (`skip` / `limit`)
+- Server-side search. Client filters operate on articles already loaded.
 - Post slugs or featured images
-- Publish/unpublish draft states
+- Server-side drafts or revision history
 
 ---
 
@@ -317,7 +317,7 @@ Restart the dev server or redeploy after changing env vars.
 
 ### Protected Routes
 
-- `AuthGuard` wraps `/account`, `/dashboard/*`
+- `AuthGuard` wraps `/account`, `/dashboard` and `/post-create/*`
 - Redirects unauthenticated users to `/login`
 - `GuestGuard` wraps `/login`, `/register` — redirects authenticated users to `/dashboard`
 
@@ -344,7 +344,7 @@ When the JWT expires, API calls return `401`. The auth provider clears invalid t
 | Blog post detail | `src/components/blog/PostContent.tsx` |
 | Blog cards | `src/components/blog/BlogCard.tsx` |
 | Forms (shared inputs) | `src/components/ui/Input.tsx`, `Textarea.tsx`, `Button.tsx` |
-| Dashboard layout tabs | `src/app/dashboard/layout.tsx` |
+| Dashboard | `src/components/blog/Dashboard.tsx` |
 | Global typography/colors | `src/app/globals.css` |
 | Responsive breakpoints | Tailwind utility classes in components |
 
@@ -398,8 +398,8 @@ Deploy to any Node.js host (Vercel, Netlify, Docker, etc.):
 | `/register` | Registration | Guest only |
 | `/forgot-password` | Request password reset | Public |
 | `/reset-password` | Reset password with token | Public |
-| `/account` | Profile, password, picture | Required |
+| `/account` | Profile, security, appearance and editor settings | Required |
 | `/dashboard` | Dashboard overview | Required |
-| `/dashboard/posts` | Manage own posts | Required |
-| `/dashboard/create` | Create new post | Required |
-| `/dashboard/edit/[id]` | Edit post | Required (owner) |
+| `/dashboard?view=drafts` | Drafts and backups | Required |
+| `/post-create/create` | Create new post | Required |
+| `/post-create/edit/[id]` | Edit post | Required (owner) |
