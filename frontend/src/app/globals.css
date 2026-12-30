@@ -77,3 +77,18 @@ a {
   background-color: var(--brand-500);
   color: #ffffff;
 }
+
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand-200);
+  outline-offset: 3px;
+}
+
+button:enabled, summary { cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

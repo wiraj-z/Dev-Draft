@@ -1,3 +1,4 @@
+import { FeedbackProvider } from "@/providers/FeedbackProvider";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Footer } from "@/components/layout/Footer";
@@ -24,15 +25,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <AuthProvider>
-          <Navbar />
-          {children}
-          <Footer />
+          <FeedbackProvider>
+            <Navbar />
+            {children}
+            <Footer />
+          </FeedbackProvider>
         </AuthProvider>
       </body>
     </html>

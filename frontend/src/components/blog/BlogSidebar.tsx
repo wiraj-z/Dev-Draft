@@ -1,5 +1,6 @@
 "use client";
 
+import { useFeedback } from "@/providers/FeedbackProvider";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,7 @@ type BlogSidebarProps = {
 export function BlogSidebar({ currentPost }: BlogSidebarProps) {
   const { user, token, isAuthenticated } = useAuth();
   const router = useRouter();
+  const notify = useFeedback();
   const [isDeleting, setIsDeleting] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
@@ -28,10 +30,12 @@ export function BlogSidebar({ currentPost }: BlogSidebarProps) {
       setIsDeleting(true);
       await deletePost(currentPost.id, token);
       setIsConfirmOpen(false);
+      notify({ message: "Post deleted." });
       router.push("/blog");
       router.refresh();
     } catch {
-      alert("Failed to delete the post. Please try again.");
+      setIsConfirmOpen(false);
+      notify({message:"Couldn’t delete this post. Try again.",error:true});
       setIsDeleting(false);
     }
   };

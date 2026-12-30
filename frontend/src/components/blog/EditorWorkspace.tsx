@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFeedback } from "@/providers/FeedbackProvider";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Download, Maximize2, Minimize2, PanelLeft, Upload } from "lucide-react";
@@ -64,6 +65,7 @@ function LoadEditor(session: Session) {
 
 function Studio({ userId, token, postId, baseline }: Session & { baseline: PostCreateData }) {
   const router = useRouter();
+  const notify = useFeedback();
   const editing = postId !== undefined;
   const draft = useDraft(draftKey(userId, postId), baseline, editing);
   const { title, content, setContent, setTitle } = draft;
@@ -104,6 +106,7 @@ function Studio({ userId, token, postId, baseline }: Session & { baseline: PostC
     try {
       const post = editing ? await updatePost(postId, data, token) : await createPost(data, token);
       draft.complete();
+      notify({ message: editing ? "Article updated." : "Article published." });
       router.replace(`/blog/${post.id}`);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to publish post."));
