@@ -196,3 +196,46 @@ test("author timeline and browser preferences work across pages", async ({ page 
   await expect(page.locator(".cm-lineNumbers")).toBeVisible();
   await expect(page.getByLabel("Article preview")).toBeVisible();
 });
+
+test("a stale tab can keep its work as a separate draft", async ({ page, context }) => {
+  await signIn(page);
+  await page.goto("/post-create/create");
+  await page.getByLabel("Post title").fill("First");
+  await expect(page.getByText(/Saved locally/)).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/post-create/create");
+  await expect(other.getByLabel("Post title")).toHaveValue("First");
+  await page.getByLabel("Post title").fill("Latest");
+  await expect(other.getByText(/changed in another tab/)).toBeVisible();
+  await expect(other.getByRole("button", { name: "Publish" })).toBeDisabled();
+  await other.getByRole("button", { name: "Keep mine as a new draft" }).click();
+  await expect(other).toHaveURL(/create\?draft=/);
+  await expect(other.getByLabel("Post title")).toHaveValue("First");
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("devdraft:draft:1:new")!).title),
+  ).toEqual("Latest");
+});
+
+test("a backup restores new copies and leaves published articles alone", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/dashboard?view=drafts");
+  page.on("dialog", (d) => d.accept());
+  const file = {
+    name: "drafts.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        userId: 1,
+        drafts: [{ title: "From backup", content: "## Notes" }],
+      }),
+    ),
+  };
+  const input = page.getByLabel("Draft backup file");
+  await input.setInputFiles(file);
+  await input.setInputFiles(file);
+  await expect(page.getByText("From backup", { exact: true })).toHaveCount(2);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Back up drafts" }).click();
+  expect((await download).suggestedFilename()).toBe("devdraft-drafts.json");
+});

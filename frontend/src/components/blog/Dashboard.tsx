@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { exportMarkdown } from "./editor/files";
-import { listDrafts, newDraftPath } from "./editor/drafts";
+import { DraftBackup } from "./editor/DraftBackup";
+import { listDrafts, newDraftPath, readDraft, writeDraft } from "./editor/drafts";
 import type { Post } from "@/types/blog";
 
 export function Dashboard({ draftsOnly }: { draftsOnly: boolean }) {
@@ -129,7 +130,22 @@ function Workspace({
         await deletePost(post.id, token);
         setPosts((list) => list?.filter((p) => p.id !== post.id));
       } else {
-        localStorage.removeItem(removing.key);
+        const { draft, snapshot } = readDraft(removing.key);
+        if (
+          !draft ||
+          !snapshot ||
+          draft.savedAt !== removing.date ||
+          draft.title !== removing.title ||
+          draft.content !== removing.content ||
+          writeDraft(removing.key, snapshot, null).conflict
+        ) {
+          setLocal(listDrafts(userId));
+          notify({
+            message: "This draft changed. Check the latest copy before deleting it.",
+            error: true,
+          });
+          return;
+        }
         setLocal(listDrafts(userId));
       }
       notify({ message: post ? "Article deleted." : "Local draft deleted." });
@@ -179,6 +195,13 @@ function Workspace({
           ))}
         </div>
         <p className="mt-3 text-sm text-muted">Drafts are saved only in this browser.</p>
+        {view === "Local drafts" && (
+          <DraftBackup
+            userId={userId}
+            count={local.drafts.length}
+            refresh={() => setLocal(listDrafts(userId))}
+          />
+        )}
         <div className="my-5 flex gap-3 text-sm">
           <input
             aria-label="Search your articles"

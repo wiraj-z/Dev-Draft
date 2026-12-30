@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PostCreateData } from "@/types/blog";
 
-import { readDraft } from "./drafts";
+import { readDraft, writeDraft, storageError } from "./drafts";
 import { useFeedback } from "@/providers/FeedbackProvider";
 
 type Traversal = Event & {
@@ -20,6 +20,8 @@ function changed(a: PostCreateData, b: PostCreateData) {
 export function useDraft(key: string, baseline: PostCreateData, editing: boolean) {
   const notify = useFeedback();
   const [local] = useState(() => readDraft(key));
+  const expected = useRef(local.snapshot ?? null);
+  const [conflict, setConflict] = useState(false);
   const [pending, setPending] = useState(
     editing && !!local.draft && changed(local.draft, baseline),
   );
@@ -42,8 +44,33 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
   const last = useRef(local.draft ?? baseline);
   const flush = useRef<(() => void) | null>(null);
 
+  const stale = useCallback(() => {
+    try {
+      if (localStorage.getItem(key) === expected.current) return false;
+      setConflict(true);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [key]);
+
   useEffect(() => {
-    if (pending || published.current) return;
+    function check(event: StorageEvent) {
+      if (!published.current && (!event.key || event.key === key)) stale();
+    }
+    function hide() {
+      if (document.hidden) flush.current?.();
+    }
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("storage", check);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("storage", check);
+    };
+  }, [key, stale]);
+
+  useEffect(() => {
+    if (pending || conflict || published.current) return;
     const value = { title, content };
     if (!changed(value, last.current)) {
       setStatus((previous) => {
@@ -58,16 +85,16 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
       flush.current = null;
       if (published.current) return;
       try {
-        if (dirty)
-          localStorage.setItem(
-            key,
-            JSON.stringify({ ...value, savedAt: new Date().toISOString() }),
-          );
-        else localStorage.removeItem(key);
+        const result = writeDraft(key, expected.current, dirty ? value : null);
+        if (result.conflict) {
+          setConflict(true);
+          return;
+        }
+        expected.current = result.snapshot;
         last.current = value;
         setStatus(dirty ? "Saved locally" : cleanStatus);
-      } catch {
-        setStatus("Local save failed");
+      } catch (err) {
+        setStatus(storageError(err));
       }
     }
     if (!dirty) {
@@ -81,7 +108,7 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
       clearTimeout(timer);
       flush.current = null;
     };
-  }, [key, title, content, dirty, pending, cleanStatus]);
+  }, [key, title, content, dirty, pending, conflict, cleanStatus]);
 
   useEffect(() => {
     function save() {
@@ -156,7 +183,8 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
     published.current = true;
     flush.current = null;
     try {
-      localStorage.removeItem(key);
+      if (writeDraft(key, expected.current, null).conflict)
+        notify({ message: "Published. A different local version was kept." });
     } catch {
       notify({
         message: "Published, but this device couldn’t clear the local draft.",
@@ -171,7 +199,17 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
     content,
     setContent,
     dirty,
-    status,
+    status: conflict ? "Local saving paused" : status,
+    conflict,
+    preparePublish() {
+      if (conflict || stale()) return false;
+      flush.current?.();
+      return !stale();
+    },
+    leaveCopy() {
+      published.current = true;
+      flush.current = null;
+    },
     pending,
     recover,
     allowLeave,

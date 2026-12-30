@@ -8,10 +8,14 @@ export function exportMarkdown(title: string, content: string) {
     .trim()
     .replace(/[^\p{L}\p{N}_.-]+/gu, "-")
     .replace(/^-+|-+$/g, "");
-  const url = URL.createObjectURL(new Blob([content], { type: "text/markdown;charset=utf-8" }));
+  downloadFile((name || "article") + ".md", content, "text/markdown;charset=utf-8");
+}
+
+export function downloadFile(filename: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${name || "article"}.md`;
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
