@@ -1,4 +1,3 @@
-import type { Post } from "@/types/blog";
 import type { UserPrivate, UserPublic, UserUpdateData } from "@/types/user";
 import { apiRequest, serverApiRequest } from "./client";
 
@@ -48,8 +47,4 @@ export async function deleteProfilePicture(
     method: "DELETE",
     token,
   });
-}
-
-export async function getUserPosts(userId: number): Promise<Post[]> {
-  return serverApiRequest<Post[]>(`/api/users/${userId}/posts`);
 }
