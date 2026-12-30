@@ -73,3 +73,32 @@ test("reading time is shared across editor and article", () => {
   assert.deepEqual(readingStats("one\ntwo  three"), { words: 3, minutes: 1 });
   assert.equal(readingStats("word ".repeat(221)).minutes, 2);
 });
+
+import { frontMatter } from "../src/components/blog/editor/files.ts";
+import { checkMarkdown } from "../src/components/blog/editor/checks.ts";
+
+test("front matter is optional and the remaining file keeps its line endings", () => {
+  const body = "\r\n```ts\r\ncode\r\n```\r\n";
+  assert.deepEqual(frontMatter("---\r\ntitle: 'Intro'\r\nother: value\r\n---\r\n" + body), {
+    title: "Intro",
+    body,
+  });
+  assert.equal(frontMatter("---\nSome text\n---"), undefined);
+});
+test("checks flag missing headings, unsafe links, skipped levels, empty alt and open fences", () => {
+  const text = "## Install\n\n## Install\n\n[valid](#section-install-1)\n\n```js\n[b](#fake)\n```";
+  assert.deepEqual(checkMarkdown(text, safeUrl), []);
+  assert.equal(
+    checkMarkdown(
+      text + "\n\n#### Notes\n\n![](x) [a](#missing) [b](javascript:bad)\n\n~~~js\ncode",
+      safeUrl,
+    ).length,
+    5,
+  );
+});
+test("a chosen language remains selected when wrapping code", () => {
+  const state = EditorState.create({ doc: "pass", selection: { anchor: 0, head: 4 } });
+  const result = state.update(format(state, "fence", "python")).state;
+  assert.equal(result.sliceDoc(), "```python\npass\n```\n");
+  assert.equal(result.sliceDoc(result.selection.main.from, result.selection.main.to), "python");
+});

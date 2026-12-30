@@ -25,7 +25,7 @@ function ticks(text: string, minimum: number) {
   return "`".repeat(width);
 }
 
-export function format(state: EditorState, action: Format): TransactionSpec {
+export function format(state: EditorState, action: Format, language = "js"): TransactionSpec {
   const { from, to } = state.selection.main;
   const selected = state.sliceDoc(from, to);
   const first = state.doc.lineAt(from);
@@ -85,13 +85,13 @@ export function format(state: EditorState, action: Format): TransactionSpec {
     const after = to < last.to ? "\n\n" : "\n";
     if (action === "fence") {
       const fence = ticks(selected, 3);
-      const prefix = before + fence + "js\n";
+      const prefix = before + fence + language + "\n";
       return replace(
         from,
         to,
         prefix + (selected || "code") + "\n" + fence + after,
-        prefix.length - 3,
-        2,
+        prefix.length - language.length - 1,
+        language.length,
       );
     }
     const value = selected.replaceAll("|", "\\|").replaceAll("\n", " ") || "Value";

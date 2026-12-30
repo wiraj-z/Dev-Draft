@@ -239,3 +239,35 @@ test("a backup restores new copies and leaves published articles alone", async (
   await page.getByRole("button", { name: "Back up drafts" }).click();
   expect((await download).suggestedFilename()).toBe("devdraft-drafts.json");
 });
+
+test("slash commands, Markdown checks, templates and file handling", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/post-create/create");
+  const body = page.getByRole("textbox", { name: "Markdown body" });
+  await body.click();
+  await page.keyboard.type("/task");
+  await expect(page.getByRole("option", { name: "/task" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(body).toContainText("- [ ] Task");
+  await page.getByLabel("Insert code by language").selectOption("python");
+  await expect(body).toContainText("```python");
+  await page.getByRole("button", { name: "Writing tools" }).click();
+  await page.getByText("Tutorial", { exact: true }).click();
+  await expect(body).toContainText("## Prerequisites");
+  page.on("dialog", (dialog) => dialog.accept());
+  const markdown = "## Intro\r\n\r\n[bad](#missing)\r\n";
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "example.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("---\ntitle: My import\n---\n" + markdown),
+  });
+  await expect(page.getByLabel("Post title")).toHaveValue("My import");
+  await page.getByRole("button", { name: "Writing tools" }).click();
+  await page.getByText("Check Markdown", { exact: true }).click();
+  await expect(page.getByText(/Missing heading for/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  const download = page.waitForEvent("download");
+  await page.getByLabel("Export Markdown").click();
+  const { readFile } = await import("node:fs/promises");
+  expect(await readFile(await (await download).path(), "utf8")).toEqual(markdown);
+});

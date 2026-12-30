@@ -17,7 +17,7 @@ import dynamic from "next/dynamic";
 import { PostSidebar } from "./editor/PostSidebar";
 import { draftKey, saveCopy, storageError } from "./editor/drafts";
 import { useDraft } from "./editor/useDraft";
-import { exportMarkdown, readMarkdown } from "./editor/files";
+import { exportMarkdown, readMarkdown, frontMatter } from "./editor/files";
 
 const MarkdownEditor = dynamic(
   () => import("./editor/MarkdownEditor").then((module) => module.MarkdownEditor),
@@ -150,14 +150,19 @@ function Studio({
     setImporting(true);
     try {
       const markdown = await readMarkdown(file);
+      if (content && !window.confirm("Replace the current article body with this file?")) return;
+      const metadata = frontMatter(markdown);
       if (
-        content &&
-        !window.confirm(
-          "Replace the current article body with this file? The title will stay the same.",
+        metadata &&
+        window.confirm(
+          "Use “" +
+            metadata.title +
+            "” as the title and remove the front matter? Cancel to keep the complete file as Markdown.",
         )
-      )
-        return;
-      setContent(markdown);
+      ) {
+        setTitle(metadata.title);
+        setContent(metadata.body);
+      } else setContent(markdown);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to read that Markdown file."));
     } finally {

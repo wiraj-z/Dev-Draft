@@ -19,3 +19,12 @@ export function downloadFile(filename: string, content: string, type: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// Only offer a single-line title. Unknown metadata and the original newlines
+// stay in the source unless the author explicitly chooses to remove the header.
+export function frontMatter(source: string) {
+  const header = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(source);
+  const title = header?.[1].match(/^title:[ \t]*([^\r\n]+)$/m)?.[1].trim();
+  if (!header || !title || /^[|>{[&*!]/.test(title)) return;
+  return { title: title.replace(/^(['"])(.*)\1$/, "$2"), body: source.slice(header[0].length) };
+}
