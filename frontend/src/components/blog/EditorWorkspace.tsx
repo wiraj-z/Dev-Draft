@@ -13,11 +13,22 @@ import { Alert } from "@/components/ui/Alert";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { readingStats } from "@/lib/utils/reading";
-import { MarkdownEditor } from "./editor/MarkdownEditor";
+import dynamic from "next/dynamic";
 import { PostSidebar } from "./editor/PostSidebar";
 import { draftKey } from "./editor/drafts";
 import { useDraft } from "./editor/useDraft";
 import { exportMarkdown, readMarkdown } from "./editor/files";
+
+const MarkdownEditor = dynamic(
+  () => import("./editor/MarkdownEditor").then((module) => module.MarkdownEditor),
+  {
+    loading: () => (
+      <p role="status" className="flex-1 p-6 text-center text-muted">
+        Loading editor…
+      </p>
+    ),
+  },
+);
 
 type Session = { storageKey: string; userId: number; token: string; postId?: number };
 

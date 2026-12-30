@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BlogList } from "@/components/blog/BlogList";
@@ -15,28 +16,24 @@ type UserPostsPageProps = {
   params: Promise<{ id: string }>;
 };
 
-async function loadUserPosts(userId: number): Promise<{
+const loadUserPosts = cache(async function loadUserPosts(userId: number): Promise<{
   user: UserPublic | null;
   posts: Post[] | null;
   error: string | null;
   notFound: boolean;
 }> {
   try {
-    const [user, posts] = await Promise.all([
-      getUser(userId),
-      getUserPosts(userId),
-    ]);
+    const [user, posts] = await Promise.all([getUser(userId), getUserPosts(userId)]);
     return { user, posts, error: null, notFound: false };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return { user: null, posts: null, error: null, notFound: true };
     }
 
-    const message =
-      error instanceof ApiError ? error.message : "Unable to load user posts.";
+    const message = error instanceof ApiError ? error.message : "Unable to load user posts.";
     return { user: null, posts: null, error: message, notFound: false };
   }
-}
+});
 
 export async function generateMetadata({ params }: UserPostsPageProps) {
   const { id } = await params;
@@ -75,7 +72,7 @@ export default async function UserPostsPage({ params }: UserPostsPageProps) {
   if (error || !user || !posts) {
     return (
       <PageContainer>
-        <ErrorState message={error ?? "Unable to load user posts."} />
+        <ErrorState retry message={error ?? "Unable to load user posts."} />
       </PageContainer>
     );
   }
@@ -83,11 +80,7 @@ export default async function UserPostsPage({ params }: UserPostsPageProps) {
   return (
     <PageContainer>
       <header className="mb-10 flex items-center gap-5">
-        <Avatar
-          imagePath={user.image_path}
-          username={user.username}
-          size="lg"
-        />
+        <Avatar imagePath={user.image_path} username={user.username} size="lg" />
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
             {user.username}&apos;s posts
@@ -103,7 +96,10 @@ export default async function UserPostsPage({ params }: UserPostsPageProps) {
           title="No posts yet"
           description={`${user.username} hasn't published any posts.`}
           action={
-            <Link href="/blog" className="text-sm font-medium text-brand-500 transition-colors hover:text-brand-400">
+            <Link
+              href="/blog"
+              className="text-sm font-medium text-brand-500 transition-colors hover:text-brand-400"
+            >
               Browse the blog
             </Link>
           }

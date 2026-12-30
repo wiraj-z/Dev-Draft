@@ -1,3 +1,4 @@
+import { siteConfig } from "@/config/site";
 import { FeedbackProvider } from "@/providers/FeedbackProvider";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -17,7 +18,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = createPageMetadata();
+export const metadata: Metadata = {
+  ...createPageMetadata(),
+  metadataBase: new URL(siteConfig.url),
+};
 
 export default function RootLayout({
   children,

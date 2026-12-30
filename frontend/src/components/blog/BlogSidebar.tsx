@@ -11,7 +11,7 @@ import { ArticleNavigation } from "./ArticleNavigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type BlogSidebarProps = {
-  currentPost?: Post;
+  currentPost?: Pick<Post, "id" | "author">;
 };
 
 export function BlogSidebar({ currentPost }: BlogSidebarProps) {

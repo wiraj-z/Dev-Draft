@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { excerpt } from "@/lib/utils/excerpt";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BlogSidebar } from "@/components/blog/BlogSidebar";
@@ -13,7 +15,7 @@ type BlogPostPageProps = {
   params: Promise<{ id: string }>;
 };
 
-async function loadPost(
+const loadPost = cache(async function loadPost(
   postId: number,
 ): Promise<{ post: Post | null; error: string | null; notFound: boolean }> {
   try {
@@ -24,15 +26,20 @@ async function loadPost(
       return { post: null, error: null, notFound: true };
     }
 
-    const message =
-      error instanceof ApiError ? error.message : "Unable to load this post.";
+    const message = error instanceof ApiError ? error.message : "Unable to load this post.";
     return { post: null, error: message, notFound: false };
   }
+});
+
+function articleInfo(post: Post) {
+  return {
+    url: new URL("/blog/" + post.id, siteConfig.url).href,
+    description: excerpt(post.content, 160) || post.title,
+    author: new URL("/users/" + post.author.id + "/posts", siteConfig.url).href,
+  };
 }
 
-export async function generateMetadata({
-  params,
-}: BlogPostPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { id } = await params;
   const postId = Number(id);
 
@@ -46,13 +53,21 @@ export async function generateMetadata({
     return { title: "Post not found" };
   }
 
+  const { url, description, author } = articleInfo(post);
   return {
+    alternates: { canonical: url },
+    authors: [{ name: post.author.username, url: author }],
+    twitter: { card: "summary_large_image", title: post.title, description },
     title: `${post.title} | ${siteConfig.name}`,
-    description: post.content.slice(0, 160),
+    description,
     openGraph: {
       title: post.title,
-      description: post.content.slice(0, 160),
+      description,
       type: "article",
+      publishedTime: post.date_posted,
+      siteName: siteConfig.name,
+      authors: [author],
+      url,
     },
   };
 }
@@ -74,17 +89,28 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   if (error || !post) {
     return (
       <PageContainer>
-        <ErrorState message={error ?? "Unable to load this post."} />
+        <ErrorState retry message={error ?? "Unable to load this post."} />
       </PageContainer>
     );
   }
 
+  const { url, description, author } = articleInfo(post);
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description,
+    url,
+    datePublished: post.date_posted,
+    author: { "@type": "Person", name: post.author.username, url: author },
+  };
   return (
     <PageContainer className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start justify-between max-w-7xl">
+      <script type="application/ld+json">{JSON.stringify(schema).replace(/</g, "\\u003c")}</script>
       <div className="contents lg:block lg:flex-1 lg:w-full lg:min-w-0 lg:max-w-4xl">
         <PostContent post={post} />
       </div>
-      <BlogSidebar currentPost={post} />
+      <BlogSidebar currentPost={{ id: post.id, author: post.author }} />
     </PageContainer>
   );
 }

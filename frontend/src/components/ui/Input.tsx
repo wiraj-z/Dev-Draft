@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { cn } from "@/lib/utils/cn";
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
@@ -5,7 +8,9 @@ type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
   error?: string;
 };
 
-export function Input({ label, error, className, id, ...props }: InputProps) {
+export function Input({ label, error: suppliedError, className, id, ...props }: InputProps) {
+  const [validation, setValidation] = useState("");
+  const error = suppliedError || validation;
   const inputId = id ?? props.name;
 
   return (
@@ -23,6 +28,14 @@ export function Input({ label, error, className, id, ...props }: InputProps) {
           className,
         )}
         {...props}
+        onInvalid={(e) => {
+          setValidation(e.currentTarget.validationMessage);
+          props.onInvalid?.(e);
+        }}
+        onInput={(e) => {
+          if (validation) setValidation(e.currentTarget.validationMessage);
+          props.onInput?.(e);
+        }}
       />
       {error ? (
         <p role="alert" id={inputId + "-error"} className="text-sm text-red-400">
