@@ -137,7 +137,7 @@ function Studio({
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
-          ? "Your session expired. Export your work or check the local save status before signing in again."
+          ? "Your session expired. Export your work or check the save status before signing in again."
           : getErrorMessage(err, "Unable to publish post."),
       );
       setSaving(false);
@@ -173,7 +173,7 @@ function Studio({
   if (draft.pending && !draft.conflict) {
     return (
       <section className="m-auto max-w-md space-y-4 rounded-xl border border-border bg-surface p-6">
-        <h1 className="text-xl font-semibold">Resume your local draft?</h1>
+        <h1 className="text-xl font-semibold">Resume your draft?</h1>
         <p className="wrap-anywhere text-muted">
           This browser has unpublished changes for “{baseline.title}”. Restoring them only changes
           the editor. The live article stays as it is until you update it.
@@ -181,7 +181,7 @@ function Studio({
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => draft.recover(true)}>Restore draft</Button>
           <Button variant="secondary" onClick={() => draft.recover(false)}>
-            Discard local draft
+            Discard draft
           </Button>
         </div>
         <Link className="block text-sm text-muted" href={`/blog/${postId}`}>

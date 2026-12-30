@@ -103,7 +103,7 @@ export function saveCopy(userId: number, draft: PostCreateData) {
 
 export function draftBackup(userId: number) {
   const { drafts, failed } = listDrafts(userId);
-  if (failed || !drafts.length) throw new Error("Could not read all local drafts.");
+  if (failed || !drafts.length) throw new Error("Could not read all drafts.");
   return JSON.stringify({
     version: 1,
     userId,
@@ -135,5 +135,5 @@ export function parseBackup(raw: string, userId: number): PostCreateData[] {
 export function storageError(error: unknown) {
   return error instanceof DOMException && error.name === "QuotaExceededError"
     ? "Browser storage is full. Export your work before leaving."
-    : "Local save failed. Export your work before leaving.";
+    : "Save failed. Export your work before leaving.";
 }

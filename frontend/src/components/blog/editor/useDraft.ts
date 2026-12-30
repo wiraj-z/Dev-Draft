@@ -31,9 +31,9 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
   const cleanStatus = editing ? "Published" : "New draft";
   const [status, setStatus] = useState(
     local.failed
-      ? "Local storage unavailable"
+      ? "Browser storage unavailable"
       : local.draft && changed(local.draft, baseline)
-        ? "Draft restored locally"
+        ? "Draft restored"
         : cleanStatus,
   );
   const dirty = changed({ title, content }, baseline);
@@ -71,9 +71,9 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
     const value = { title, content };
     if (!changed(value, last.current)) {
       setStatus((previous) => {
-        if (previous === "Local storage unavailable" || previous === "Draft restored locally")
+        if (previous === "Browser storage unavailable" || previous === "Draft restored")
           return previous;
-        return dirty ? "Saved locally" : cleanStatus;
+        return dirty ? "Saved" : cleanStatus;
       });
       return;
     }
@@ -89,7 +89,7 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
         }
         expected.current = result.snapshot;
         last.current = value;
-        setStatus(dirty ? "Saved locally" : cleanStatus);
+        setStatus(dirty ? "Saved" : cleanStatus);
       } catch (err) {
         setStatus(storageError(err));
       }
@@ -98,7 +98,7 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
       save();
       return;
     }
-    setStatus("Saving locally…");
+    setStatus("Saving…");
     flush.current = save;
     const timer = setTimeout(() => flush.current?.(), 350);
     return () => {
@@ -130,10 +130,10 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
     flush.current = null;
     try {
       if (writeDraft(key, expected.current, null).conflict)
-        notify({ message: "Published. A different local version was kept." });
+        notify({ message: "Published. A different version was kept." });
     } catch {
       notify({
-        message: "Published, but this device couldn’t clear the local draft.",
+        message: "Published, but this device couldn’t clear the draft.",
         error: true,
       });
     }
@@ -145,7 +145,7 @@ export function useDraft(key: string, baseline: PostCreateData, editing: boolean
     content,
     setContent,
     dirty,
-    status: conflict ? "Local saving paused" : status,
+    status: conflict ? "Saving paused" : status,
     conflict,
     preparePublish() {
       if (conflict || stale()) return false;

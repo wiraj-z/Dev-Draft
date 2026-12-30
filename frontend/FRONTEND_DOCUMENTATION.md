@@ -400,6 +400,6 @@ Deploy to any Node.js host (Vercel, Netlify, Docker, etc.):
 | `/reset-password` | Reset password with token | Public |
 | `/account` | Profile, security, appearance and editor settings | Required |
 | `/dashboard` | Dashboard overview | Required |
-| `/dashboard?view=drafts` | Local drafts and backups | Required |
+| `/dashboard?view=drafts` | Drafts and backups | Required |
 | `/post-create/create` | Create new post | Required |
 | `/post-create/edit/[id]` | Edit post | Required (owner) |

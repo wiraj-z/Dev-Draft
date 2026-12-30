@@ -45,7 +45,7 @@ export function Navbar() {
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const links = mainNavItems.filter((item) => !item.requiresAuth || account);
   const write = { href: "/post-create/create", label: "Write an article" };
-  const drafts = { href: "/dashboard?view=drafts", label: "Local drafts" };
+  const drafts = { href: "/dashboard?view=drafts", label: "Drafts" };
   const menu = account
     ? [
         { href: "/dashboard", label: "Dashboard" },

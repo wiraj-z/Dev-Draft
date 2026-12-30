@@ -71,7 +71,7 @@ export function WritingTools({ view }: { view: React.RefObject<EditorView | null
             Check Markdown
           </Button>
           <p className="text-muted">
-            Checks headings, fences, image descriptions, URL formats and section links locally.
+            Checks headings, fences, image descriptions, URL formats and section links.
             External sites are never contacted.
           </p>
           <div role="status" className="wrap-anywhere">

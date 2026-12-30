@@ -77,7 +77,7 @@ test("a new local draft can be resumed, published, edited and deleted", async ({
   await title.fill("Local example");
   const body = page.getByRole("textbox", { name: "Markdown body" });
   await body.fill("## Hello\n\n**Example**");
-  await expect(page.getByText("Saved locally", { exact: false })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: false })).toBeVisible();
   page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/dashboard?view=drafts");
   await page.getByRole("link", { name: "Resume" }).click();
@@ -127,10 +127,10 @@ test("the dashboard keeps independent drafts and supports retrying a failed post
 
   await page.getByRole("button", { name: "New article" }).click();
   await page.getByLabel("Post title").fill("Second draft");
-  await expect(page.getByText("Saved locally", { exact: false })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: false })).toBeVisible();
   page.on("dialog", (dialog) => dialog.accept());
   await page.goBack();
-  await page.getByRole("button", { name: "Local drafts", exact: true }).click();
+  await page.getByRole("button", { name: "Drafts", exact: true }).click();
   await expect(page.getByRole("link", { name: "Resume" })).toHaveCount(2);
   await page.getByRole("button", { name: "Delete Second draft" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
@@ -153,7 +153,7 @@ test("the editor keeps local work after a publish error and renders untrusted co
   await page.getByRole("button", { name: "Split", exact: true }).click();
   await expect(page.locator(".markdown .hljs-keyword")).toHaveText("const");
   await expect(page.locator(".markdown script,.markdown a[href^='javascript:']")).toHaveCount(0);
-  await expect(page.getByText("Saved locally", { exact: false })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByText("Try later")).toBeVisible();
   const raw = await page.evaluate(() => localStorage.getItem("devdraft:draft:1:new"));
@@ -210,7 +210,7 @@ test("a stale tab can keep its work as a separate draft", async ({ page, context
   await signIn(page);
   await page.goto("/post-create/create");
   await page.getByLabel("Post title").fill("First");
-  await expect(page.getByText(/Saved locally/)).toBeVisible();
+  await expect(page.getByText(/Saved/)).toBeVisible();
   const other = await context.newPage();
   await other.goto("/post-create/create");
   await expect(other.getByLabel("Post title")).toHaveValue("First");

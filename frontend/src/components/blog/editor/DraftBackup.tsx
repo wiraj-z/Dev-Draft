@@ -38,7 +38,7 @@ export function DraftBackup({
       !confirm(
         "Restore " +
           drafts.length +
-          " drafts as new local copies? Existing drafts and articles will stay unchanged.",
+          " drafts as new copies? Existing drafts and articles will stay unchanged.",
       )
     )
       return;
@@ -48,7 +48,7 @@ export function DraftBackup({
         saveCopy(userId, draft);
         restored++;
       }
-      notify({ message: "Restored " + restored + " local drafts." });
+      notify({ message: "Restored " + restored + " drafts." });
     } catch (err) {
       notify({
         message: "Restored " + restored + " of " + drafts.length + ". " + storageError(err),
